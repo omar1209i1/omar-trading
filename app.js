@@ -8,6 +8,7 @@ const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
 };
+let mktOpen = null;
 let KEY = store.get('fh_key', '');
 let watch = store.get('watch', ['AAPL','MSFT','NVDA','AMZN','GOOGL','META','TSLA','JPM']);
 let cur = null, quotes = {}, ticks = [], ws = null, wsSym = null, lastPx = null, pollT = null, curLoad = 0;
@@ -103,6 +104,21 @@ $('q').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefa
 $('res').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; location.hash = b.dataset.s; $('q').value = ''; $('res').hidden = true; });
 document.addEventListener('click', e => { if (!e.target.closest('.srch')) $('res').hidden = true; });
 
+function nextOpen() {
+  const f = new Intl.DateTimeFormat('en-US', {timeZone: 'America/New_York', weekday: 'short', hour: 'numeric', minute: 'numeric', hourCycle: 'h23'});
+  let t = Math.ceil(Date.now() / 18e5) * 18e5;
+  for (let i = 0; i < 400; i++, t += 18e5) {
+    const p = Object.fromEntries(f.formatToParts(new Date(t)).map(x => [x.type, x.value]));
+    if (!/Sat|Sun/.test(p.weekday) && +p.hour === 9 && +p.minute === 30) return new Date(t);
+  }
+  return null;
+}
+function closedNote() {
+  const n = nextOpen();
+  const when = n ? n.toLocaleString('ar', {weekday: 'long', hour: 'numeric', minute: '2-digit'}) : '';
+  return `السوق الأمريكي مغلق الآن، والسعر المعروض هو آخر سعر إغلاق.${when ? ' يفتح ' + when + ' بتوقيت جهازك.' : ''}`;
+}
+
 /* ---------- live price ---------- */
 function priceUpdate(p, q) {
   if (q) quotes[cur] = q;
@@ -136,6 +152,8 @@ function openWS(sym) {
 function drawChart() {
   const svg = $('chart'), W = svg.clientWidth, H = svg.clientHeight; if (!W) return;
   const q = quotes[cur]; let pts = ticks.slice();
+  if (mktOpen === false && ticks.length < 3) { svg.style.display = 'none'; $('chint').textContent = closedNote(); $('chint').className = 'hint closed'; return; }
+  svg.style.display = ''; $('chint').className = 'hint'; $('chint').textContent = 'الرسم يتابع السعر لحظياً منذ فتحت الصفحة.';
   if (pts.length < 2 && q) pts = [[Date.now() - 1, q.o || q.pc], [Date.now(), q.c]];
   if (pts.length < 2) { svg.innerHTML = ''; return; }
   const vals = pts.map(p => p[1]).concat(q?.pc ? [q.pc] : []);
@@ -232,7 +250,7 @@ async function show(sym) {
 }
 
 async function market() {
-  try { const m = await fh('/stock/market-status', {exchange: 'US'}); $('mkt').textContent = m.isOpen ? 'السوق مفتوح' : 'السوق مغلق'; $('mkt').className = 'mkt' + (m.isOpen ? ' open' : ''); } catch {}
+  try { const m = await fh('/stock/market-status', {exchange: 'US'}); const was = mktOpen; mktOpen = !!m.isOpen; if (was !== mktOpen && cur) drawChart(); $('mkt').textContent = m.isOpen ? 'السوق مفتوح' : (m.holiday ? 'السوق مغلق (عطلة)' : 'السوق مغلق'); $('mkt').className = 'mkt' + (m.isOpen ? ' open' : ''); } catch {}
 }
 
 function start() {
