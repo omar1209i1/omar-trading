@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Omar Trading</title>
+<meta name="description" content="تطبيق شخصي لتحليل الأسهم الأمريكية بأسعار لحظية ومؤشرات مالية ورسوم بيانية.">
+<meta name="theme-color" content="#0a2540">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Omar Trading">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;600;700&family=Hanken+Grotesk:wght@300;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="band"><div class="wrap">
+  <div class="top">
+    <h1 class="logo" dir="ltr">Omar Trading</h1>
+    <div class="tools">
+      <span id="mkt" class="mkt"></span>
+      <button id="gear" class="ghost" aria-label="الإعدادات">الإعدادات</button>
+    </div>
+  </div>
+  <div class="srch">
+    <input id="q" type="search" autocomplete="off" placeholder="ابحث عن أي شركة أمريكية: Apple، TSLA…" aria-label="بحث عن شركة">
+    <ul id="res" class="res" hidden></ul>
+  </div>
+  <div class="views" role="tablist">
+    <button id="v-co" role="tab" aria-selected="true">الشركة</button>
+    <button id="v-sec" role="tab" aria-selected="false">القطاعات</button>
+  </div>
+  <nav class="tick" id="tick" aria-label="قائمة المتابعة"></nav>
+</div></header>
+
+<section id="setup" class="band" hidden><div class="wrap card">
+  <h2>أدخل مفتاح Finnhub</h2>
+  <p class="sub">انسخ المفتاح من صفحة Dashboard في موقع finnhub.io والصقه هنا. يُحفظ في جهازك فقط، ولا يُرسل لأي جهة غير Finnhub.</p>
+  <form id="kf" class="kf">
+    <input id="key" type="password" autocomplete="off" placeholder="API key" aria-label="مفتاح API" dir="ltr">
+    <button type="submit" class="pri">حفظ وتشغيل</button>
+  </form>
+  <p id="kerr" class="err" hidden></p>
+</div></section>
+
+<main id="secv" hidden>
+<section class="band"><div class="wrap">
+  <h2>القطاعات</h2>
+  <p class="sub" id="seccount">أشهر وأكبر الشركات الأمريكية مقسمة حسب القطاع. اضغط على أي شركة لتحليلها.</p>
+  <div class="chips scroll" id="chips"></div>
+  <div class="sort"><span>ترتيب:</span><button class="ghost" data-o="def" aria-pressed="true">الافتراضي</button><button class="ghost" data-o="up" aria-pressed="false">الأكثر ارتفاعاً</button><button class="ghost" data-o="dn" aria-pressed="false">الأكثر انخفاضاً</button></div>
+  <div class="list" id="list"></div>
+</div></section>
+</main>
+
+<main id="app" hidden>
+<section class="band"><div class="wrap hero">
+  <div class="idt">
+    <img id="logo" alt="" hidden>
+    <div><p class="name" id="nm">—</p><p class="meta" id="mt"></p></div>
+    <button id="star" class="ghost star" aria-pressed="false">+ للمتابعة</button>
+  </div>
+  <div class="px"><span class="big n" id="pr">—</span><span class="chg n" id="ch"></span><span id="live" class="live" hidden>مباشر</span></div>
+  <div class="day" id="day"></div>
+  <div class="cw"><svg id="chart" role="img" aria-label="حركة السعر منذ فتح التطبيق"></svg></div>
+  <p class="hint" id="chint">الرسم يتابع السعر لحظياً منذ فتحت الصفحة.</p>
+</div></section>
+
+<section class="band strip"><div class="wrap">
+  <div class="kpis" id="kpis"></div>
+  <div class="range" id="rng52"></div>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <h2 id="anh">التحليل</h2>
+  <p class="verdict" id="verdict"></p>
+  <div class="an" id="an"></div>
+</div></section>
+
+<section class="band strip"><div class="wrap two">
+  <div>
+    <h2 id="revh">الإيرادات وصافي الربح</h2>
+    <p class="sub">بالمليار دولار، من التقارير السنوية المقدمة لهيئة الأوراق المالية الأمريكية.</p>
+    <div class="legend"><span>الإيرادات</span><span>صافي الربح</span></div>
+    <div class="bars" id="bars"><p class="sub">جارٍ التحميل…</p></div>
+  </div>
+  <div>
+    <h2>هامش الربح الصافي</h2>
+    <p class="sub">كم يبقى من كل 100 دولار مبيعات بعد كل المصاريف.</p>
+    <div class="bars" id="marg"></div>
+  </div>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <h2>آخر الأخبار</h2>
+  <ul class="news" id="news"></ul>
+</div></section>
+</main>
+
+<footer class="band"><div class="wrap">
+  <p>المحتوى معلومات وأرقام للاطلاع فقط، وليس توصية بالشراء أو البيع.</p>
+  <p>البيانات من Finnhub. قد تتأخر بعض الأسعار حسب باقتك.</p>
+</div></footer>
+
+<dialog id="dlg">
+  <h2>الإعدادات</h2>
+  <p class="sub">مفتاح Finnhub محفوظ في هذا الجهاز.</p>
+  <div class="dbtn">
+    <button id="chkey" class="ghost">تغيير المفتاح</button>
+    <button id="close" class="pri">إغلاق</button>
+  </div>
+</dialog>
+
+<script src="companies.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

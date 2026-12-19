@@ -1,0 +1,338 @@
+{
+const API = 'https://finnhub.io/api/v1';
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const f2 = v => Number(v).toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+const sign = v => (v > 0 ? '+' : '') + Number(v).toFixed(2) + '%';
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
+};
+let KEY = store.get('fh_key', '');
+let watch = store.get('watch', ['AAPL','MSFT','NVDA','AMZN','GOOGL','META','TSLA','JPM']);
+let cur = null, quotes = {}, ticks = [], ws = null, wsSym = null, lastPx = null, pollT = null, curLoad = 0;
+const cache = {};
+
+const calls = [];
+async function slot() {
+  for (;;) {
+    const now = Date.now(); while (calls.length && now - calls[0] > 60e3) calls.shift();
+    if (calls.length < 50) { calls.push(now); return; }
+    await new Promise(r => setTimeout(r, 60e3 - (now - calls[0]) + 50));
+  }
+}
+async function fh(path, params = {}) {
+  await slot();
+  const u = new URL(API + path);
+  for (const [k, v] of Object.entries(params)) u.searchParams.set(k, v);
+  u.searchParams.set('token', KEY);
+  const r = await fetch(u);
+  if (r.status === 401 || r.status === 403) throw Object.assign(new Error('auth'), {code: r.status});
+  if (r.status === 429) throw Object.assign(new Error('limit'), {code: 429});
+  if (!r.ok) throw new Error('http ' + r.status);
+  return r.json();
+}
+async function cached(k, fn, ttl = 3600e3) {
+  const c = cache[k] || store.get('c_' + k, null);
+  if (c && Date.now() - c.t < ttl) return c.v;
+  const v = await fn();
+  cache[k] = {t: Date.now(), v};
+  if (ttl > 600e3) store.set('c_' + k, cache[k]);
+  return v;
+}
+const arName = (s, name) => CO[s]?.n || name || s;
+
+/* ---------- setup ---------- */
+function showSetup(msg) {
+  $('setup').hidden = false; $('app').hidden = true;
+  $('kerr').hidden = !msg; $('kerr').textContent = msg || '';
+}
+$('kf').addEventListener('submit', async e => {
+  e.preventDefault();
+  const k = $('key').value.trim(); if (!k) return;
+  KEY = k;
+  try { await fh('/quote', {symbol: 'AAPL'}); store.set('fh_key', k); $('key').value = ''; start(); }
+  catch (er) { KEY = ''; showSetup(er.code === 401 || er.code === 403 ? 'المفتاح غير صحيح. تأكد أنك نسخته كاملاً.' : 'تعذر الاتصال. تحقق من الإنترنت وحاول مرة ثانية.'); }
+});
+$('gear').addEventListener('click', () => $('dlg').showModal());
+$('close').addEventListener('click', () => $('dlg').close());
+$('chkey').addEventListener('click', () => { $('dlg').close(); showSetup(); $('key').focus(); });
+
+/* ---------- watchlist ---------- */
+function drawTick() {
+  $('tick').innerHTML = watch.map(s => {
+    const q = quotes[s], p = q?.dp;
+    return `<button data-s="${esc(s)}" aria-pressed="${s === cur}"><b>${esc(arName(s, s))}</b><small class="n ${p >= 0 ? 'up' : 'dn'}">${esc(s)} ${q ? '$' + f2(q.c) + ' ' + sign(p) : ''}</small></button>`;
+  }).join('');
+}
+$('tick').addEventListener('click', e => { const b = e.target.closest('button'); if (b) location.hash = b.dataset.s; });
+async function pollWatch() {
+  for (const s of new Set([...watch, cur].filter(Boolean))) {
+    try { const q = await fh('/quote', {symbol: s}); if (q && q.c) { quotes[s] = q; if (s === cur) priceUpdate(q.c, q); } } catch (e) { if (e.code === 429) break; }
+  }
+  drawTick();
+}
+$('star').addEventListener('click', () => {
+  watch = watch.includes(cur) ? watch.filter(s => s !== cur) : [...watch, cur];
+  store.set('watch', watch); starBtn(); drawTick();
+});
+function starBtn() { const on = watch.includes(cur); $('star').setAttribute('aria-pressed', on); $('star').textContent = on ? '✓ في المتابعة' : '+ للمتابعة'; }
+
+/* ---------- search ---------- */
+let st = null, sq = 0;
+$('q').addEventListener('input', e => {
+  clearTimeout(st); const v = e.target.value.trim();
+  if (!v) { $('res').hidden = true; return; }
+  const loc = Object.entries(CO).filter(([t, c]) => c.n.includes(v) || t.startsWith(v.toUpperCase())).slice(0, 6);
+  if (loc.length) { $('res').innerHTML = loc.map(([t, c]) => `<li><button data-s="${esc(t)}"><span>${esc(c.n)}</span><small class="n">${esc(t)}</small></button></li>`).join(''); $('res').hidden = false; }
+  if (/[\u0600-\u06FF]/.test(v)) { if (!loc.length) { $('res').innerHTML = '<li class="sub" style="padding:8px 12px;margin:0">جرّب الاسم بالإنجليزي أو الرمز</li>'; $('res').hidden = false; } return; }
+  st = setTimeout(async () => {
+    const my = ++sq;
+    try {
+      const r = await fh('/search', {q: v, exchange: 'US'});
+      if (my !== sq) return;
+      const seen = new Set(loc.map(x => x[0]));
+      const list = (r.result || []).filter(x => !seen.has(x.symbol)).filter(x => !x.symbol.includes('.') || x.symbol === 'BRK.B').filter(x => /Common Stock|ADR|REIT|ETP|ETF/i.test(x.type || 'Common Stock')).slice(0, 10);
+      const locH = loc.map(([t, c]) => `<li><button data-s="${esc(t)}"><span>${esc(c.n)}</span><small class="n">${esc(t)}</small></button></li>`).join('');
+      $('res').innerHTML = (list.length || loc.length) ? locH + list.map(x => `<li><button data-s="${esc(x.symbol)}"><span>${esc(arName(x.symbol, x.description))}</span><small class="n">${esc(x.symbol)}</small></button></li>`).join('') : '<li class="sub" style="padding:8px 12px;margin:0">لا توجد نتائج</li>';
+      $('res').hidden = false;
+    } catch { }
+  }, 300);
+});
+$('q').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); const b = $('res').querySelector('button'); if (b) b.click(); else if ($('q').value.trim()) location.hash = $('q').value.trim().toUpperCase(); } });
+$('res').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; location.hash = b.dataset.s; $('q').value = ''; $('res').hidden = true; });
+document.addEventListener('click', e => { if (!e.target.closest('.srch')) $('res').hidden = true; });
+
+/* ---------- live price ---------- */
+function priceUpdate(p, q) {
+  if (q) quotes[cur] = q;
+  const base = quotes[cur]?.pc;
+  const el = $('pr');
+  el.textContent = '$' + f2(p);
+  if (lastPx !== null && p !== lastPx) { el.classList.remove('flu', 'fld'); void el.offsetWidth; el.classList.add(p > lastPx ? 'flu' : 'fld'); }
+  lastPx = p;
+  if (base) { const d = p - base, dp = d / base * 100; $('ch').textContent = (d >= 0 ? '+' : '') + f2(d) + ' (' + sign(dp) + ') اليوم'; $('ch').className = 'chg n ' + (d >= 0 ? 'up' : 'dn'); }
+  ticks.push([Date.now(), p]); if (ticks.length > 2000) ticks.shift();
+  drawChart();
+}
+function openWS(sym) {
+  try {
+    if (ws && ws.readyState === 1 && wsSym) ws.send(JSON.stringify({type: 'unsubscribe', symbol: wsSym}));
+    wsSym = sym;
+    if (!ws || ws.readyState > 1) {
+      ws = new WebSocket('wss://ws.finnhub.io?token=' + encodeURIComponent(KEY));
+      ws.onopen = () => wsSym && ws.send(JSON.stringify({type: 'subscribe', symbol: wsSym}));
+      ws.onmessage = m => {
+        const d = JSON.parse(m.data);
+        if (d.type !== 'trade') return;
+        const t = d.data.filter(x => x.s === cur).pop();
+        if (t) { $('live').hidden = false; priceUpdate(t.p); }
+      };
+      ws.onclose = () => { $('live').hidden = true; setTimeout(() => cur && document.visibilityState === 'visible' && openWS(cur), 5000); };
+    } else if (ws.readyState === 1) ws.send(JSON.stringify({type: 'subscribe', symbol: sym}));
+  } catch {}
+}
+
+function drawChart() {
+  const svg = $('chart'), W = svg.clientWidth, H = svg.clientHeight; if (!W) return;
+  const q = quotes[cur]; let pts = ticks.slice();
+  if (pts.length < 2 && q) pts = [[Date.now() - 1, q.o || q.pc], [Date.now(), q.c]];
+  if (pts.length < 2) { svg.innerHTML = ''; return; }
+  const vals = pts.map(p => p[1]).concat(q?.pc ? [q.pc] : []);
+  let mn = Math.min(...vals), mx = Math.max(...vals); const pad = (mx - mn) * .1 || mn * .002 || 1; mn -= pad; mx += pad;
+  const L = 8, R = W - 64, T = 10, B = H - 24, t0 = pts[0][0], t1 = pts[pts.length - 1][0];
+  const x = t => L + (R - L) * (t - t0) / ((t1 - t0) || 1), y = v => B - (B - T) * (v - mn) / (mx - mn);
+  const up = !q?.pc || pts[pts.length - 1][1] >= q.pc, col = up ? 'var(--sky)' : 'var(--pink)', hex = up ? '#8fd3ff' : '#ff5c8a';
+  const d = pts.map((p, i) => (i ? 'L' : 'M') + x(p[0]).toFixed(1) + ',' + y(p[1]).toFixed(1)).join('');
+  const grid = [0, 1, 2, 3].map(k => { const v = mn + (mx - mn) * (k + .5) / 4; return `<line x1="${L}" x2="${R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${R + 6}" y="${y(v) + 4}">${f2(v)}</text>`; }).join('');
+  const pc = q?.pc ? `<line x1="${L}" x2="${R}" y1="${y(q.pc)}" y2="${y(q.pc)}" stroke="var(--mute)" stroke-dasharray="4 4"/><text x="${L}" y="${y(q.pc) - 6}">إغلاق أمس ${f2(q.pc)}</text>` : '';
+  const tm = t => new Date(t).toLocaleTimeString('en-GB', {hour: '2-digit', minute: '2-digit'});
+  svg.innerHTML = `<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${hex}" stop-opacity=".35"/><stop offset="1" stop-color="${hex}" stop-opacity="0"/></linearGradient></defs>${grid}${pc}<path d="${d}L${R},${B}L${L},${B}Z" fill="url(#g)"/><path d="${d}" fill="none" stroke="${col}" stroke-width="2"/><circle cx="${x(t1)}" cy="${y(pts[pts.length - 1][1])}" r="5" fill="${col}"/><text x="${L}" y="${H - 4}">${tm(t0)}</text><text x="${R}" y="${H - 4}" text-anchor="end">${tm(t1)}</text>`;
+}
+const ro = new ResizeObserver(() => cur && drawChart()); ro.observe($('chart'));
+
+/* ---------- company ---------- */
+function big(m) { if (!m) return '—'; return m >= 1e6 ? (m / 1e6).toFixed(2) + ' ترليون $' : m >= 1e3 ? (m / 1e3).toFixed(1) + ' مليار $' : m.toFixed(0) + ' مليون $'; }
+function kpis(m, q) {
+  const v = (a, b) => (a ?? b);
+  const items = [
+    ['القيمة السوقية', big(m.marketCapitalization), ''],
+    ['مكرر الربحية', v(m.peTTM, m.peBasicExclExtraTTM) > 0 ? v(m.peTTM, m.peBasicExclExtraTTM).toFixed(1) : '—', v(m.peTTM, m.peBasicExclExtraTTM) > 0 ? 'آخر 12 شهر' : 'الشركة خاسرة أو لا بيانات'],
+    ['ربحية السهم', m.epsTTM != null ? '$' + f2(m.epsTTM) : '—', 'آخر 12 شهر'],
+    ['عائد التوزيعات', m.dividendYieldIndicatedAnnual ? m.dividendYieldIndicatedAnnual.toFixed(2) + '%' : '0%', m.dividendYieldIndicatedAnnual ? 'سنوياً' : 'لا توزع أرباح'],
+    ['هامش الربح الصافي', m.netProfitMarginTTM != null ? m.netProfitMarginTTM.toFixed(1) + '%' : '—', 'آخر 12 شهر'],
+    ['نمو الإيرادات', m.revenueGrowthTTMYoy != null ? sign(m.revenueGrowthTTMYoy) : '—', 'مقارنة بالسنة السابقة'],
+    ['العائد على حقوق المساهمين', m.roeTTM != null ? m.roeTTM.toFixed(1) + '%' : '—', 'ROE'],
+    ['بيتا', m.beta != null ? m.beta.toFixed(2) : '—', 'أكثر من 1 = أكثر تذبذباً من السوق'],
+  ];
+  $('kpis').innerHTML = items.map(([a, b, i]) => `<div class="kpi"><small>${a}</small><b class="n">${esc(b)}</b><i>${esc(i)}</i></div>`).join('');
+  const lo = m['52WeekLow'], hi = m['52WeekHigh'], p = q?.c;
+  $('rng52').innerHTML = lo && hi ? `<div class="lbl"><span>نطاق 52 أسبوع</span><span class="n">$${f2(lo)} – $${f2(hi)}</span></div><div class="bar"><div class="pin" style="left:${Math.max(0, Math.min(100, (p - lo) / (hi - lo) * 100))}%"></div></div>` : '';
+}
+const REV = ['us-gaap_RevenueFromContractWithCustomerExcludingAssessedTax', 'us-gaap_Revenues', 'us-gaap_SalesRevenueNet', 'us-gaap_RevenuesNetOfInterestExpense', 'us-gaap_RevenueFromContractWithCustomerIncludingAssessedTax'];
+const NI = ['us-gaap_NetIncomeLoss', 'us-gaap_ProfitLoss', 'us-gaap_NetIncomeLossAvailableToCommonStockholdersBasic'];
+function pick(rows, tags) { for (const t of tags) { const r = rows.find(x => x.concept === t && typeof x.value === 'number'); if (r) return r.value; } return null; }
+function fin(r) {
+  const by = {};
+  for (const d of (r.data || [])) {
+    if (!/^10-K/.test(d.form || '') && !/^20-F/.test(d.form || '')) continue;
+    const ic = d.report?.ic || [];
+    const rev = pick(ic, REV), ni = pick(ic, NI);
+    if (rev && ni != null && !(d.year in by)) by[d.year] = {rev: rev / 1e9, ni: ni / 1e9};
+  }
+  const yrs = Object.keys(by).sort().slice(-5);
+  if (!yrs.length) { $('bars').innerHTML = '<p class="sub">لا تتوفر قوائم مالية سنوية لهذه الشركة.</p>'; $('marg').innerHTML = ''; return; }
+  const mx = Math.max(...yrs.map(y => by[y].rev));
+  $('bars').innerHTML = yrs.map(y => { const {rev, ni} = by[y]; return `
+    <div class="row"><span class="n">${esc(y)}</span><div class="track"><div class="fill" style="width:${rev / mx * 100}%"></div></div><span class="n">${rev.toFixed(1)}</span></div>
+    <div class="row"><span></span><div class="track" style="height:14px"><div class="fill ni ${ni < 0 ? 'neg' : ''}" style="width:${Math.max(1, Math.abs(ni) / mx * 100)}%"></div></div><span class="n ${ni < 0 ? 'dn' : ''}">${ni.toFixed(1)}</span></div>`; }).join('');
+  const ms = yrs.map(y => by[y].ni / by[y].rev * 100), mm = Math.max(...ms.map(Math.abs), 1);
+  $('marg').innerHTML = yrs.map((y, i) => `<div class="row"><span class="n">${esc(y)}</span><div class="track"><div class="fill ${ms[i] < 0 ? 'neg' : ''}" style="width:${Math.max(1, Math.abs(ms[i]) / mm * 100)}%"></div></div><span class="n ${ms[i] < 0 ? 'dn' : ''}">${ms[i].toFixed(1)}%</span></div>`).join('');
+}
+function news(list) {
+  const items = (list || []).slice(0, 6);
+  $('news').innerHTML = items.length ? items.map(n => `<li><a href="${esc(/^https?:/.test(n.url) ? n.url : '#')}" target="_blank" rel="noopener"><b>${esc(n.headline)}</b><small>${esc(n.source)} · ${esc(new Date(n.datetime * 1000).toLocaleDateString('en-GB'))}</small></a></li>`).join('') : '<li class="sub">لا توجد أخبار حديثة.</li>';
+}
+const ymd = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+
+async function show(sym) {
+  sym = (sym || watch[0] || 'AAPL').toUpperCase();
+  const my = ++curLoad;
+  view('co');
+  cur = sym; ticks = []; lastPx = null; $('live').hidden = true;
+  $('nm').textContent = arName(sym, sym); $('mt').textContent = sym; $('pr').textContent = '…'; $('ch').textContent = '';
+  $('logo').hidden = true; $('bars').innerHTML = '<p class="sub">جارٍ التحميل…</p>'; $('marg').innerHTML = ''; $('news').innerHTML = '';
+  starBtn(); drawTick(); document.title = arName(sym, sym) + ' · Omar Trading';
+  try {
+    const [p, q] = await Promise.all([cached('p_' + sym, () => fh('/stock/profile2', {symbol: sym}), 7 * 864e5), fh('/quote', {symbol: sym})]);
+    if (my !== curLoad) return;
+    if (!q || !q.c) { $('nm').textContent = 'لم نجد الرمز ' + sym; $('pr').textContent = '—'; return; }
+    $('nm').textContent = arName(sym, p.name);
+    $('mt').textContent = [sym, CO[sym]?.sec || p.finnhubIndustry, p.exchange?.split(/[ ,]/)[0]].filter(Boolean).join(' · ');
+    if (p.logo) { $('logo').src = p.logo; $('logo').hidden = false; }
+    quotes[sym] = q; priceUpdate(q.c, q);
+    $('day').innerHTML = `<span>الافتتاح <b class="n">$${f2(q.o)}</b></span><span>أعلى اليوم <b class="n">$${f2(q.h)}</b></span><span>أدنى اليوم <b class="n">$${f2(q.l)}</b></span><span>إغلاق أمس <b class="n">$${f2(q.pc)}</b></span>`;
+    openWS(sym);
+    const to = new Date(), from = new Date(Date.now() - 10 * 864e5);
+    const [m, f, n] = await Promise.allSettled([
+      cached('m_' + sym, () => fh('/stock/metric', {symbol: sym, metric: 'all'}), 6 * 3600e3),
+      cached('f_' + sym, () => fh('/stock/financials-reported', {symbol: sym, freq: 'annual'}), 7 * 864e5),
+      cached('n_' + sym, () => fh('/company-news', {symbol: sym, from: ymd(from), to: ymd(to)}), 1800e3),
+    ]);
+    if (my !== curLoad) return;
+    kpis(m.value?.metric || {}, q);
+    analyse(m.value?.metric || {}, q, f.value, arName(sym, p.name));
+    $('revh').textContent = 'إيرادات وأرباح ' + arName(sym, p.name);
+    if (f.status === 'fulfilled') fin(f.value); else $('bars').innerHTML = '<p class="sub">تعذر تحميل القوائم المالية.</p>';
+    news(n.value);
+  } catch (e) {
+    if (e.code === 401 || e.code === 403) return showSetup('المفتاح لم يعد يعمل. أدخله مرة ثانية.');
+    $('nm').textContent = e.code === 429 ? 'طلبات كثيرة، انتظر دقيقة' : 'تعذر التحميل، تحقق من الإنترنت';
+  }
+}
+
+async function market() {
+  try { const m = await fh('/stock/market-status', {exchange: 'US'}); $('mkt').textContent = m.isOpen ? 'السوق مفتوح' : 'السوق مغلق'; $('mkt').className = 'mkt' + (m.isOpen ? ' open' : ''); } catch {}
+}
+
+function start() {
+  $('setup').hidden = true; $('app').hidden = false;
+  route(); market(); pollWatch();
+  clearInterval(pollT); pollT = setInterval(() => { if (document.visibilityState === 'visible') { pollWatch(); } }, 20000);
+  setInterval(market, 300000);
+}
+addEventListener('hashchange', () => { $('res').hidden = true; $('q').value = ''; if (KEY) route(); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && cur && KEY) { pollWatch(); if (!ws || ws.readyState > 1) openWS(cur); } });
+
+/* ---------- views & sectors ---------- */
+function view(v) {
+  $('app').hidden = v !== 'co'; $('secv').hidden = v !== 'sec';
+  $('v-co').setAttribute('aria-selected', v === 'co'); $('v-sec').setAttribute('aria-selected', v === 'sec');
+}
+function route() {
+  const h = decodeURIComponent(location.hash.slice(1));
+  if (h === 'sectors') { view('sec'); drawSectors(); } else show(h);
+}
+$('v-co').addEventListener('click', () => { location.hash = cur || watch[0] || 'AAPL'; });
+$('v-sec').addEventListener('click', () => { location.hash = 'sectors'; });
+const secNames = Object.keys(SECTORS);
+let sec = store.get('sec', secNames[0]), order = 'def', secLoad = 0;
+if (!SECTORS[sec]) sec = secNames[0];
+$('seccount').textContent = `${Object.keys(CO).length} شركة من أشهر وأكبر الشركات الأمريكية، مقسمة على ${secNames.length} قطاع. اضغط على أي شركة لتحليلها.`;
+function drawSectors() {
+  $('chips').innerHTML = secNames.map(n => `<button data-c="${esc(n)}" aria-pressed="${n === sec}">${esc(n)}</button>`).join('');
+  drawList(); loadSector();
+}
+function drawList() {
+  let l = SECTORS[sec].slice();
+  if (order !== 'def') l.sort((a, b) => ((quotes[b[0]]?.dp ?? -1e9 * (order === 'up' ? 1 : -1)) - (quotes[a[0]]?.dp ?? -1e9 * (order === 'up' ? 1 : -1))) * (order === 'up' ? 1 : -1));
+  $('list').innerHTML = l.map(([t, n]) => { const q = quotes[t];
+    return `<button data-s="${esc(t)}"><b>${esc(n)}</b><span class="n p">${q ? '$' + f2(q.c) : '…'}</span><small class="n">${esc(t)}</small><small class="n p ${q ? (q.dp >= 0 ? 'up' : 'dn') : ''}">${q ? sign(q.dp) : ''}</small></button>`; }).join('');
+}
+async function loadSector() {
+  const my = ++secLoad;
+  for (const [t] of SECTORS[sec]) {
+    if (my !== secLoad || $('secv').hidden) return;
+    const q0 = quotes[t]; if (q0 && Date.now() - (q0._t || 0) < 60e3) continue;
+    try { const q = await fh('/quote', {symbol: t}); if (q && q.c) { q._t = Date.now(); quotes[t] = q; drawList(); } } catch (e) { if (e.code === 429) break; }
+  }
+}
+$('chips').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; sec = b.dataset.c; store.set('sec', sec); drawSectors(); });
+document.querySelector('.sort').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; order = b.dataset.o; document.querySelectorAll('.sort button').forEach(x => x.setAttribute('aria-pressed', x === b)); drawList(); });
+$('list').addEventListener('click', e => { const b = e.target.closest('button'); if (b) location.hash = b.dataset.s; });
+
+/* ---------- analysis ---------- */
+function analyse(m, q, f, name) {
+  const out = [], isFin = /البنوك|العقارات/.test(CO[cur]?.sec || '');
+  const add = (t, cls, tag, txt) => out.push({t, cls, tag, txt});
+  const pe = m.peTTM ?? m.peBasicExclExtraTTM;
+  if (pe == null) add('التقييم', 'm', 'لا بيانات', 'لا يتوفر مكرر ربحية.');
+  else if (pe <= 0) add('التقييم', 'b', 'خاسرة', 'الشركة لا تحقق أرباحاً حالياً، فلا يمكن تقييمها بمكرر الربحية.');
+  else if (pe < 15) add('التقييم', 'g', 'منخفض', `مكرر الربحية ${pe.toFixed(1)}، أقل من متوسط السوق الأمريكي (حوالي 20 إلى 25). السعر رخيص نسبياً مقابل الأرباح، وأحياناً يعني توقعات نمو ضعيفة.`);
+  else if (pe <= 28) add('التقييم', 'm', 'معتدل', `مكرر الربحية ${pe.toFixed(1)}، قريب من متوسط السوق الأمريكي.`);
+  else if (pe <= 45) add('التقييم', 'b', 'مرتفع', `مكرر الربحية ${pe.toFixed(1)}، أعلى من متوسط السوق. المستثمرون يدفعون مقابل نمو متوقع، ولازم الأرباح تكبر لتبرر السعر.`);
+  else add('التقييم', 'b', 'مرتفع جداً', `مكرر الربحية ${pe.toFixed(1)}، مرتفع جداً. السعر يعتمد على توقعات نمو كبيرة، والمخاطرة أعلى إذا خابت التوقعات.`);
+  const g = m.revenueGrowthTTMYoy;
+  if (g != null) {
+    if (g >= 15) add('نمو المبيعات', 'g', 'قوي', `الإيرادات نمت ${g.toFixed(1)}% خلال آخر 12 شهر مقارنة بالسنة السابقة.`);
+    else if (g >= 5) add('نمو المبيعات', 'm', 'جيد', `الإيرادات نمت ${g.toFixed(1)}% خلال آخر 12 شهر.`);
+    else if (g >= 0) add('نمو المبيعات', 'm', 'بطيء', `نمو الإيرادات بطيء: ${g.toFixed(1)}% فقط.`);
+    else add('نمو المبيعات', 'b', 'تراجع', `الإيرادات تراجعت ${Math.abs(g).toFixed(1)}% مقارنة بالسنة السابقة.`);
+  }
+  const nm = m.netProfitMarginTTM;
+  if (nm != null) {
+    if (nm >= 20) add('الربحية', 'g', 'ممتازة', `هامش الربح الصافي ${nm.toFixed(1)}%: يبقى للشركة ${nm.toFixed(0)} دولار من كل 100 دولار مبيعات.`);
+    else if (nm >= 10) add('الربحية', 'm', 'جيدة', `هامش الربح الصافي ${nm.toFixed(1)}%.`);
+    else if (nm >= 0) add('الربحية', 'm', 'منخفضة', `هامش الربح الصافي ${nm.toFixed(1)}%، وهذا طبيعي في قطاعات مثل التجزئة لكنه يترك مجالاً ضيقاً للخطأ.`);
+    else add('الربحية', 'b', 'خسارة', `الشركة خاسرة بهامش ${nm.toFixed(1)}%.`);
+  }
+  const roe = m.roeTTM;
+  if (roe != null) {
+    if (roe >= 20) add('العائد على حقوق المساهمين', 'g', 'ممتاز', `ROE ${roe.toFixed(1)}%: الشركة تحقق ربحاً عالياً من أموال مساهميها.`);
+    else if (roe >= 10) add('العائد على حقوق المساهمين', 'm', 'جيد', `ROE ${roe.toFixed(1)}%.`);
+    else add('العائد على حقوق المساهمين', 'b', 'ضعيف', `ROE ${roe.toFixed(1)}%، عائد منخفض على أموال المساهمين.`);
+  }
+  const de = m['totalDebt/totalEquityAnnual'] ?? m['totalDebt/totalEquityQuarterly'];
+  if (de != null && !isFin) {
+    if (de < 0) add('الديون', 'b', 'تنبيه', 'حقوق المساهمين سالبة، غالباً بسبب إعادة شراء أسهم كبيرة أو خسائر متراكمة. راجع الميزانية.');
+    else if (de < 0.5) add('الديون', 'g', 'منخفضة', `الديون ${de.toFixed(2)} مرة من حقوق المساهمين. وضع مالي مريح.`);
+    else if (de <= 1.5) add('الديون', 'm', 'معتدلة', `الديون ${de.toFixed(2)} مرة من حقوق المساهمين.`);
+    else add('الديون', 'b', 'مرتفعة', `الديون ${de.toFixed(2)} مرة من حقوق المساهمين. تابع قدرة الشركة على السداد إذا ارتفعت الفائدة.`);
+  } else if (isFin) add('الديون', 'm', 'غير قابل للمقارنة', 'نسبة الدين لا تُقرأ بنفس الطريقة في البنوك والعقارات لأن الاقتراض جزء من نشاطها الأساسي.');
+  const dy = m.dividendYieldIndicatedAnnual;
+  if (dy) add('التوزيعات', dy >= 2 ? 'g' : 'm', dy >= 2 ? 'جيدة' : 'رمزية', `عائد التوزيعات ${dy.toFixed(2)}% سنوياً${m.payoutRatioTTM ? `، وتوزع ${m.payoutRatioTTM.toFixed(0)}% من أرباحها` : ''}.`);
+  else add('التوزيعات', 'm', 'لا توزع', 'الشركة لا توزع أرباحاً نقدية، وغالباً تعيد استثمار أرباحها في النمو.');
+  const lo = m['52WeekLow'], hi = m['52WeekHigh'];
+  if (lo && hi && q?.c) { const pos = (q.c - lo) / (hi - lo) * 100, off = (1 - q.c / hi) * 100;
+    add('موقع السعر', pos > 80 ? 'm' : pos < 25 ? 'b' : 'm', pos > 80 ? 'قرب القمة' : pos < 25 ? 'قرب القاع' : 'في المنتصف', (off > 0 ? `السعر أقل من أعلى مستوى في 52 أسبوع بنسبة ${off.toFixed(1)}%، ` : 'السعر عند أعلى مستوى في 52 أسبوع أو فوقه، ') + `وأعلى من أدنى مستوى بنسبة ${((q.c / lo - 1) * 100).toFixed(1)}%.`); }
+  const b = m.beta;
+  if (b != null) add('التذبذب', b > 1.3 ? 'b' : b < 0.8 ? 'g' : 'm', b > 1.3 ? 'عالٍ' : b < 0.8 ? 'هادئ' : 'متوسط', `بيتا ${b.toFixed(2)}: ${b > 1.3 ? 'السهم يتحرك أكثر من السوق صعوداً وهبوطاً.' : b < 0.8 ? 'السهم أهدأ من السوق عادة.' : 'حركة السهم قريبة من السوق.'}`);
+  const gd = out.filter(x => x.cls === 'g').length, bd = out.filter(x => x.cls === 'b').length;
+  const v = gd - bd >= 2 ? 'قوية' : bd - gd >= 2 ? 'ضعيفة' : 'متوسطة';
+  $('anh').textContent = 'تحليل ' + name;
+  $('verdict').innerHTML = `الصورة المالية لشركة <b>${esc(name)}</b> <b>${v}</b>. نقاط القوة: <b class="n">${gd}</b>، ونقاط تحتاج انتباه: <b class="n">${bd}</b>.`;
+  $('an').innerHTML = out.map(x => `<div class="ai ${x.cls}"><h3>${esc(x.t)}<span class="tg">${esc(x.tag)}</span></h3><p>${esc(x.txt)}</p></div>`).join('');
+}
+
+if (KEY) start(); else showSetup();
+}
