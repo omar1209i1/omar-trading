@@ -301,8 +301,8 @@ addEventListener('hashchange', () => { $('res').hidden = true; $('q').value = ''
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && cur && KEY) { pollWatch(); if (!ws || ws.readyState > 1) openWS(cur); } });
 
 /* ---------- views & sectors ---------- */
-const VIEWS = {co: 'app', sec: 'secv', map: 'mapv', pf: 'pfv', pp: 'ppv', cal: 'calv', ai: 'aiv'};
-const HASH = {sectors: 'sec', map: 'map', portfolio: 'pf', paper: 'pp', calendar: 'cal', analyst: 'ai'};
+const VIEWS = {co: 'app', nw: 'nwv', sec: 'secv', map: 'mapv', pf: 'pfv', pp: 'ppv', cal: 'calv', ai: 'aiv'};
+const HASH = {news: 'nw', sectors: 'sec', map: 'map', portfolio: 'pf', paper: 'pp', calendar: 'cal', analyst: 'ai'};
 function view(v) {
   for (const [k, id] of Object.entries(VIEWS)) { $(id).hidden = k !== v; const t = $('v-' + k); t.setAttribute('aria-selected', k === v); if (k === v) { const c = t.parentElement, r = t.getBoundingClientRect(), cr = c.getBoundingClientRect(); if (r.left < cr.left) c.scrollLeft -= cr.left - r.left + 8; else if (r.right > cr.right) c.scrollLeft += r.right - cr.right + 8; } }
 }

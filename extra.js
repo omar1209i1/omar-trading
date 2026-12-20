@@ -261,6 +261,13 @@ function group(items, day, row) {
   const by = {}; for (const it of items) (by[day(it)] ||= []).push(it);
   return Object.keys(by).sort((a, b) => a - b).map(d => `<h4 class="calh">${esc(dstr(+d))}${+d === today() ? ' · اليوم' : ''}</h4><ul class="cal">${by[d].map(row).join('')}</ul>`).join('');
 }
+function earnList() {
+  const keep = new Set([...Object.keys(CO), ...mine()]), t0 = today();
+  return OT.cached('earn_' + t0, async () => {
+    const r = await OT.fh('/calendar/earnings', {from: ymd(t0 - 10), to: ymd(t0 + 45)});
+    return (r.earningsCalendar || []).filter(x => keep.has(x.symbol)).map(x => ({s: x.symbol, d: Math.floor(Date.parse(x.date) / DAY), h: x.hour, ea: x.epsActual, ee: x.epsEstimate, ra: x.revenueActual, re: x.revenueEstimate, q: x.quarter, y: x.year}));
+  }, 6 * 3600e3);
+}
 OTX.cal = async function () {
   const out = $('calout'), set = calScope === 'mine' ? mine() : new Set(Object.keys(CO));
   if (calMode === 'div') {
@@ -273,11 +280,7 @@ OTX.cal = async function () {
   }
   out.innerHTML = '<p class="sub">جارٍ التحميل…</p>';
   try {
-    const keep = new Set([...Object.keys(CO), ...mine()]), t0 = today();
-    const list = await OT.cached('earn_' + t0, async () => {
-      const r = await OT.fh('/calendar/earnings', {from: ymd(t0 - 10), to: ymd(t0 + 45)});
-      return (r.earningsCalendar || []).filter(x => keep.has(x.symbol)).map(x => ({s: x.symbol, d: Math.floor(Date.parse(x.date) / DAY), h: x.hour, ea: x.epsActual, ee: x.epsEstimate, ra: x.revenueActual, re: x.revenueEstimate, q: x.quarter, y: x.year}));
-    }, 6 * 3600e3);
+    const list = await earnList();
     if (calMode !== 'earn') return;
     const it = list.filter(x => set.has(x.s));
     const up = it.filter(x => x.d >= today()).sort((a, b) => a.d - b.d), past = it.filter(x => x.d < today()).sort((a, b) => b.d - a.d);
@@ -363,6 +366,29 @@ $('sugg').addEventListener('click', e => { const b = e.target.closest('button');
 $('aiform').addEventListener('submit', e => { e.preventDefault(); ask(); });
 $('aiq').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); ask(); } });
 $('ainew').addEventListener('click', () => { if (busy) return; msgs = []; lastCtx = ''; $('chat').innerHTML = ''; aiUI(); });
+function aiErr(e) {
+  const st = e?.status, m = String(e?.message || '');
+  if (e?.refusal) return 'اعتذر المحلل عن هذا الطلب. جرّب صياغة ثانية.';
+  if (st === 401) { store.set('cl_key', ''); return 'مفتاح Claude غير صحيح. أدخله من جديد من الإعدادات.'; }
+  return /credit|billing/i.test(m) ? 'رصيدك في Anthropic ما يكفي. اشحن الرصيد من console.anthropic.com.' : st === 429 ? 'طلبات كثيرة، انتظر شوي وحاول مرة ثانية.' : st === 529 || st >= 500 ? 'خدمة المحلل مضغوطة الآن، حاول بعد دقيقة.' : 'تعذر الاتصال بالمحلل. تحقق من الإنترنت.';
+}
+async function claude() {
+  if (!sdk) sdk = await import('./vendor/anthropic-sdk-1.17.0.mjs');
+  return new sdk.Anthropic({apiKey: clKey(), dangerouslyAllowBrowser: true});
+}
+/* one-shot request used by news translation and the daily brief */
+async function once(system, user, onText, effort = 'low', max = 4000) {
+  const client = await claude();
+  const stream = client.beta.messages.stream({
+    model: MODEL, max_tokens: max, system, messages: [{role: 'user', content: user}],
+    thinking: {type: 'adaptive'}, output_config: {effort},
+    betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default',
+  });
+  let acc = ''; stream.on('text', t => { acc += t; onText?.(acc); });
+  const fin = await stream.finalMessage();
+  if (fin.stop_reason === 'refusal') throw Object.assign(new Error('refusal'), {refusal: true});
+  return acc;
+}
 async function ask() {
   const q = $('aiq').value.trim(); if (!q || busy) return;
   if (!clKey()) return OTX.ai();
@@ -374,8 +400,7 @@ async function ask() {
   const box = bubble('ai', '<p class="think">المحلل يفكر…</p>');
   let acc = '';
   try {
-    if (!sdk) sdk = await import('./vendor/anthropic-sdk-1.17.0.mjs');
-    const client = new sdk.Anthropic({apiKey: clKey(), dangerouslyAllowBrowser: true});
+    const client = await claude();
     const stream = client.beta.messages.stream({
       model: MODEL, max_tokens: 8000, system: SYS, messages: msgs,
       thinking: {type: 'adaptive'}, output_config: {effort: 'medium'},
@@ -390,12 +415,11 @@ async function ask() {
       msgs.push({role: 'assistant', content: fin.content});
       lastCtx = ctx;
       box.innerHTML = md(acc || fin.content.filter(b => b.type === 'text').map(b => b.text).join('\n')) + (fin.stop_reason === 'max_tokens' ? '<p class="sub">(الإجابة طويلة وانقطعت. اكتب "كمل" للمتابعة.)</p>' : '');
+      OTX.onAnswer?.(box, acc);
     }
   } catch (e) {
     msgs.pop();
-    const st = e?.status, m = String(e?.message || '');
-    box.innerHTML = `<p class="err">${st === 401 ? 'مفتاح Claude غير صحيح. غيّره من الإعدادات.' : /credit|billing/i.test(m) ? 'رصيدك في Anthropic ما يكفي. اشحن الرصيد من console.anthropic.com.' : st === 429 ? 'طلبات كثيرة، انتظر شوي وحاول مرة ثانية.' : st === 529 || st >= 500 ? 'خدمة المحلل مضغوطة الآن، حاول بعد دقيقة.' : 'تعذر الاتصال بالمحلل. تحقق من الإنترنت.'}</p>`;
-    if (st === 401) { store.set('cl_key', ''); }
+    box.innerHTML = `<p class="err">${aiErr(e)}</p>`;
   } finally {
     busy = false; $('aisend').disabled = false;
   }
@@ -409,4 +433,5 @@ $('clkey').addEventListener('click', () => {
   if (location.hash === '#analyst') OTX.ai(); else location.hash = 'analyst';
 });
 clStatus();
+Object.assign(OTX, {md, divInfo, earnList, clKey, once, aiErr, today, dstr, usd, sar, mine, FREQ, quote, seg, DAY});
 }

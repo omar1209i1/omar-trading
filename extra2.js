@@ -1,0 +1,276 @@
+/* Omar Trading – news, daily brief, voice, portfolio share card, privacy mode.
+   Uses helpers from app.js (window.OT) and extra.js (window.OTX). */
+{
+const {$, esc, f2, sign, store} = OT;
+const X = OTX;
+const name = () => String(store.get('uname', '') || '').trim();
+const dayKey = () => new Date().toLocaleDateString('en-CA');
+
+/* ================= user name ================= */
+$('uname').value = name();
+$('uname').addEventListener('input', e => { store.set('uname', e.target.value.trim().slice(0, 30)); if (!$('nwv').hidden) brief($('brief')); });
+function greet() {
+  const h = new Date().getHours(), n = name();
+  return `${h < 12 ? 'صباح الخير' : 'مساء الخير'}${n ? ' يا ' + esc(n) : ''} ${h < 12 ? '☀️' : '🌙'}`;
+}
+
+/* ================= privacy mode ================= */
+function setPriv(on) {
+  document.body.classList.toggle('priv', on);
+  const l = on ? 'إظهار المبالغ' : 'إخفاء المبالغ';
+  $('priv').setAttribute('aria-pressed', on); $('priv').setAttribute('aria-label', l); $('priv').title = l;
+  store.set('priv', on);
+}
+setPriv(store.get('priv', false));
+$('priv').addEventListener('click', () => setPriv(!document.body.classList.contains('priv')));
+
+/* ================= portfolio stats ================= */
+function pfStats() {
+  let tv = 0, tc = 0, td = 0; const rows = [];
+  for (const h of OT.port) {
+    const q = OT.quotes[h.s], p = q?.c || OT.FUND?.f?.[h.s]?.close; if (!p) continue;
+    const v = p * h.q; tv += v; tc += h.q * h.c; td += (q?.d || 0) * h.q;
+    rows.push({s: h.s, v, ret: (p / h.c - 1) * 100, dp: q?.dp});
+  }
+  return {tv, tc, td, ret: tc ? (tv / tc - 1) * 100 : 0, dayp: tv - td ? td / (tv - td) * 100 : 0, rows: rows.sort((a, b) => b.v - a.v)};
+}
+
+/* ================= speech (read answers aloud) ================= */
+const SS = window.speechSynthesis;
+let speaking = null;
+const plain = s => s.replace(/<[^>]+>/g, ' ').replace(/\|/g, '، ').replace(/[#*`_>]+/g, ' ').replace(/^\s*[-•]\s+/gm, '').replace(/[ \t]+/g, ' ').trim();
+function resetSpk(b) { if (b) b.textContent = b.dataset.l || '🔊 اسمع'; if (speaking === b) speaking = null; }
+function speak(text, btn) {
+  if (!SS) return;
+  if (speaking === btn) { SS.cancel(); resetSpk(btn); return; }
+  SS.cancel(); resetSpk(speaking);
+  const voice = SS.getVoices().find(v => /^ar/i.test(v.lang));
+  const chunks = []; let cur = '';
+  for (const part of plain(text).split(/(?<=[.!؟?\n])\s+/)) {
+    if ((cur + ' ' + part).length > 220 && cur) { chunks.push(cur); cur = part; } else cur = cur ? cur + ' ' + part : part;
+  }
+  if (cur) chunks.push(cur);
+  if (!chunks.length) return;
+  speaking = btn; btn.dataset.l = btn.dataset.l || btn.textContent; btn.textContent = '⏹ إيقاف';
+  chunks.forEach((c, i) => {
+    const u = new SpeechSynthesisUtterance(c); u.lang = voice?.lang || 'ar-SA'; if (voice) u.voice = voice; u.rate = 1;
+    if (i === chunks.length - 1) { u.onend = () => resetSpk(btn); u.onerror = () => resetSpk(btn); }
+    SS.speak(u);
+  });
+}
+function spkBtn(text, label = '🔊 اسمع') {
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'ghost spk'; b.textContent = label; b.dataset.l = label;
+  b.addEventListener('click', () => speak(text, b)); return b;
+}
+SS?.getVoices(); // warm up the voice list
+if (!SS) $('aispeak').parentElement.hidden = true;
+$('aispeak').checked = store.get('aispeak', false);
+$('aispeak').addEventListener('change', e => store.set('aispeak', e.target.checked));
+X.onAnswer = (box, text) => {
+  if (!SS || !text) return;
+  const b = spkBtn(text); box.append(b);
+  if ($('aispeak').checked) speak(text, b);
+};
+
+/* ================= voice input ================= */
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+if (SR) {
+  $('aimic').hidden = false;
+  let rec = null;
+  $('aimic').addEventListener('click', () => {
+    if (rec) { rec.stop(); return; }
+    SS?.cancel();
+    rec = new SR(); rec.lang = 'ar-SA'; rec.interimResults = true; rec.continuous = false;
+    const base = $('aiq').value.trim(); let said = '', err = '';
+    rec.onresult = e => { said = [...e.results].map(r => r[0].transcript).join(''); $('aiq').value = (base ? base + ' ' : '') + said; };
+    rec.onerror = e => { err = e.error; };
+    rec.onend = () => {
+      rec = null; $('aimic').classList.remove('rec');
+      $('aimic').textContent = err === 'not-allowed' || err === 'service-not-allowed' ? '🎤 اسمح للمتصفح بالمايك' : '🎤 تكلّم';
+      if (said.trim()) $('aiform').requestSubmit();
+    };
+    try { rec.start(); $('aimic').textContent = '⏹ أسمعك… اضغط إذا خلصت'; $('aimic').classList.add('rec'); } catch { rec = null; }
+  });
+}
+
+/* ================= news ================= */
+let nwMode = 'mine', nwItems = [], nwRun = 0;
+const tr = store.get('tr', {});
+const ago = t => {
+  const m = (Date.now() / 1000 - t) / 60;
+  if (m < 60) return `قبل ${Math.max(1, Math.round(m))} دقيقة`;
+  const h = m / 60; if (h < 24) return `قبل ${Math.round(h)} ساعة`;
+  const d = Math.round(h / 24); return d === 1 ? 'أمس' : `قبل ${d} أيام`;
+};
+const slim = (l, n) => (l || []).filter(x => x.headline).sort((a, b) => b.datetime - a.datetime).slice(0, n)
+  .map(x => ({id: x.id, t: x.datetime, h: x.headline, s: (x.summary || '').slice(0, 400), src: x.source, u: x.url, img: x.image}));
+async function loadNews(mode) {
+  if (mode === 'mkt') return OT.cached('nw_mkt', async () => slim(await OT.fh('/news', {category: 'general'}), 30), 900e3);
+  const syms = [...X.mine()].slice(0, 12), t0 = X.today(), all = [];
+  const ymd = d => new Date(d * X.DAY).toISOString().slice(0, 10);
+  for (const s of syms) {
+    try {
+      const l = await OT.cached('nw_' + s, async () => slim(await OT.fh('/company-news', {symbol: s, from: ymd(t0 - 4), to: ymd(t0)}), 6), 1800e3);
+      all.push(...l.map(x => ({...x, sym: s})));
+    } catch (e) { if (e.code === 429) break; }
+  }
+  const seen = new Set();
+  return all.filter(x => !seen.has(x.h) && seen.add(x.h)).sort((a, b) => b.t - a.t).slice(0, 40);
+}
+function drawNews() {
+  const has = !!X.clKey();
+  $('nwsum').hidden = !has || !nwItems.length;
+  $('nwnote').textContent = has ? '' : 'الترجمة والتلخيص بالعربي تحتاج مفتاح المحلل الذكي.';
+  $('nwl').innerHTML = nwItems.map((x, i) => `<li>
+    ${x.img ? `<img src="${esc(x.img)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}
+    <div>
+      <a href="${esc(x.u)}" target="_blank" rel="noopener noreferrer" dir="ltr">${esc(x.h)}</a>
+      <p class="nwm">${x.sym ? `<button class="chip" data-s="${esc(x.sym)}">${esc(OT.arName(x.sym, x.sym))}</button>` : ''}<span dir="ltr">${esc(x.src)}</span><span>${ago(x.t)}</span>${has ? `<button class="ghost sm" data-tr="${i}">ترجم</button>` : ''}</p>
+      <div class="trn" id="tr${i}" hidden></div>
+    </div></li>`).join('') || `<li class="sub">${nwMode === 'mine' ? 'ما فيه أخبار جديدة لأسهمك آخر 4 أيام. أضف أسهم لمحفظتك أو قائمة المتابعة، أو جرّب "أخبار السوق".' : 'ما وصلت أخبار.'}</li>`;
+}
+async function showNews() {
+  const my = ++nwRun;
+  $('nwl').innerHTML = '<li class="sub">جارٍ تحميل الأخبار…</li>'; $('nwai').innerHTML = '';
+  try { const l = await loadNews(nwMode); if (my !== nwRun) return; nwItems = l; drawNews(); }
+  catch (e) { if (my === nwRun) $('nwl').innerHTML = `<li class="sub">${e.code === 429 ? 'طلبات كثيرة، انتظر دقيقة.' : 'تعذر تحميل الأخبار.'}</li>`; }
+}
+X.seg('nwmode', 'n', v => { nwMode = v; showNews(); });
+$('nwl').addEventListener('click', async e => {
+  const c = e.target.closest('[data-s]'); if (c) { location.hash = c.dataset.s; return; }
+  const b = e.target.closest('[data-tr]'); if (!b) return;
+  const i = +b.dataset.tr, x = nwItems[i], box = $('tr' + i);
+  if (!box.hidden) { box.hidden = true; b.textContent = 'ترجم'; return; }
+  box.hidden = false; b.textContent = 'إخفاء الترجمة';
+  if (tr[x.id]) { box.innerHTML = X.md(tr[x.id]); return; }
+  box.innerHTML = '<p class="think">جارٍ الترجمة…</p>';
+  try {
+    const t = await X.once('ترجم الخبر المالي التالي إلى العربية الواضحة: اكتب العنوان مترجماً بالخط العريض، ثم جملة أو جملتين تلخصان الخبر، ثم سطراً يبدأ بـ "التأثير المحتمل:" إذا كان للخبر أثر واضح على السهم. لا تضف معلومات غير موجودة في الخبر.',
+      `العنوان: ${x.h}\nالملخص: ${x.s || '—'}\nالمصدر: ${x.src}${x.sym ? '\nالسهم: ' + x.sym : ''}`, t => { box.innerHTML = X.md(t); }, 'low', 1500);
+    tr[x.id] = t; const ks = Object.keys(tr); for (const k of ks.slice(0, Math.max(0, ks.length - 80))) delete tr[k]; store.set('tr', tr);
+  } catch (er) { box.innerHTML = `<p class="err">${X.aiErr(er)}</p>`; }
+});
+$('nwsum').addEventListener('click', async () => {
+  const b = $('nwsum'); if (b.disabled || !nwItems.length) return;
+  b.disabled = true; $('nwai').className = 'msg ai'; $('nwai').innerHTML = '<p class="think">جارٍ قراءة الأخبار وتلخيصها…</p>';
+  const list = nwItems.slice(0, 20).map((x, i) => `${i + 1}. [${x.sym || 'السوق'}] ${x.h} — ${x.s.slice(0, 250)}`).join('\n');
+  try {
+    const t = await X.once('أنت محرر أخبار مالية في تطبيق Omar Trading. لخّص الأخبار التالية بالعربية البسيطة في نقاط قصيرة، مجمعة حسب الشركة أو الموضوع، وابدأ بأهم خبر. اختم بسطر "يستاهل متابعة:" لأهم خبر قد يؤثر على الأسهم. لا تعطِ أوامر شراء أو بيع، ولا تضف معلومات غير موجودة في الأخبار.',
+      `أسهم المستخدم: ${[...X.mine()].join(', ') || 'لا يوجد'}\n\nالأخبار:\n${list}`, t => { $('nwai').innerHTML = X.md(t); }, 'low', 3000);
+    $('nwai').append(spkBtn(t));
+  } catch (er) { $('nwai').innerHTML = `<p class="err">${X.aiErr(er)}</p>`; }
+  b.disabled = false;
+});
+
+/* ================= daily brief ================= */
+async function briefInfo() {
+  const st = pfStats(), mine = [...X.mine()], t0 = X.today();
+  const mv = mine.map(s => ({s, dp: OT.quotes[s]?.dp})).filter(x => x.dp != null).sort((a, b) => b.dp - a.dp);
+  let earn = [];
+  try { earn = (await X.earnList()).filter(x => mine.includes(x.s) && x.d >= t0 && x.d - t0 <= 7).sort((a, b) => a.d - b.d); } catch {}
+  const divs = OT.port.map(h => ({s: h.s, q: h.q, d: X.divInfo(h.s)})).filter(x => x.d && x.d.next - t0 <= 7);
+  return {st, mv, earn, divs};
+}
+async function brief(el) {
+  const {st, mv, earn, divs} = await briefInfo(), cls = v => v >= 0 ? 'up' : 'dn', nm = s => esc(OT.arName(s, s));
+  const L = [`<li>🏛️ ${OT.mktOpen ? 'السوق الأمريكي مفتوح الآن.' : esc(OT.closedNote())}</li>`];
+  if (st.rows.length) L.push(`<li>💼 قيمة محفظتك <b class="n money">$${f2(st.tv)}</b>، تغير اليوم <b class="n ${cls(st.td)}">${sign(st.dayp)}</b> بقيمة <span class="n money">${st.td >= 0 ? '+' : '-'}$${f2(Math.abs(st.td))}</span>، والعائد الكلي <b class="n ${cls(st.ret)}">${sign(st.ret)}</b>.</li>`);
+  else L.push('<li>💼 محفظتك فاضية. أضف أسهمك من تبويب "محفظتي" عشان يصير الملخص عنك.</li>');
+  if (mv.length > 1) L.push(`<li>🚀 الأفضل من أسهمك: ${nm(mv[0].s)} <b class="n ${cls(mv[0].dp)}">${sign(mv[0].dp)}</b>، والأضعف: ${nm(mv[mv.length - 1].s)} <b class="n ${cls(mv[mv.length - 1].dp)}">${sign(mv[mv.length - 1].dp)}</b>.</li>`);
+  if (earn.length) L.push(`<li>📢 إعلانات أرباح خلال أسبوع: ${earn.map(x => `${nm(x.s)} (${esc(X.dstr(x.d))})`).join('، ')}.</li>`);
+  if (divs.length) L.push(`<li>💵 توزيعات متوقعة خلال أسبوع: ${divs.map(x => `${nm(x.s)} <span class="n money">$${f2(x.d.amt * x.q)}</span> (${esc(X.dstr(x.d.next))})`).join('، ')}.</li>`);
+  el.innerHTML = `<h3>${greet()}</h3><p class="sub">${esc(new Date().toLocaleDateString('ar-u-nu-latn', {weekday: 'long', day: 'numeric', month: 'long'}))}${name() ? '' : ' · <button class="lnk" data-nm>اكتب اسمك عشان أرحّب فيك</button>'}</p>
+    <ul class="bl">${L.join('')}</ul>
+    ${X.clKey() ? '<button class="ghost" data-ai>✨ اكتب لي ملخص اليوم بالذكاء</button><div class="bai"></div>' : ''}`;
+  el._info = {st, mv, earn, divs};
+}
+document.addEventListener('click', async e => {
+  if (e.target.closest('[data-nm]')) { $('bdlg').open && $('bdlg').close(); $('dlg').showModal(); $('uname').focus(); return; }
+  const b = e.target.closest('[data-ai]'); if (!b) return;
+  const el = b.parentElement, out = el.querySelector('.bai'), {st, mv, earn, divs} = el._info || {};
+  b.disabled = true; out.className = 'bai msg ai'; out.innerHTML = '<p class="think">أجهّز لك ملخص اليوم…</p>';
+  let heads = [];
+  try { heads = (await loadNews('mine')).slice(0, 12).map(x => `[${x.sym}] ${x.h}`); } catch {}
+  const data = [
+    `الاسم: ${name() || 'غير معروف'}`, `الوقت: ${new Date().toLocaleString('en-GB')}`,
+    OT.mktOpen ? 'السوق مفتوح' : OT.closedNote(),
+    st?.rows.length ? `المحفظة: العائد الكلي ${sign(st.ret)}، تغير اليوم ${sign(st.dayp)}. المراكز (السهم، الوزن، العائد): ${st.rows.map(r => `${r.s} ${(r.v / st.tv * 100).toFixed(0)}% ${sign(r.ret)}`).join('؛ ')}` : 'المحفظة فاضية',
+    mv?.length ? 'تغير أسهم المتابعة اليوم: ' + mv.map(x => `${x.s} ${sign(x.dp)}`).join('، ') : '',
+    earn?.length ? 'إعلانات أرباح قريبة: ' + earn.map(x => `${x.s} ${X.dstr(x.d)}`).join('، ') : '',
+    divs?.length ? 'توزيعات قريبة: ' + divs.map(x => `${x.s} ${X.dstr(x.d.next)}`).join('، ') : '',
+    heads.length ? 'آخر العناوين:\n' + heads.join('\n') : '',
+  ].filter(Boolean).join('\n');
+  try {
+    const t = await X.once('أنت مساعد المستخدم في تطبيق Omar Trading. اكتب له ملخصاً يومياً قصيراً بالعربية البسيطة (من 5 إلى 8 نقاط): رحّب به باسمه إن وُجد، ثم وضع السوق، ثم محفظته وأبرز تحركات أسهمه، ثم أهم الأخبار التي تخص أسهمه، ثم ما ينتظره هذا الأسبوع. لا تذكر قيمة المحفظة بالدولار، واكتفِ بالنسب. لا تعطِ أوامر شراء أو بيع، ولا تخترع أرقاماً.',
+      data, t => { out.innerHTML = X.md(t); }, 'low', 2500);
+    out.append(spkBtn(t, '🔊 اسمع الملخص'));
+  } catch (er) { out.innerHTML = `<p class="err">${X.aiErr(er)}</p>`; }
+  b.disabled = false;
+});
+X.nw = () => { brief($('brief')); showNews(); };
+
+/* show the brief once a day when the app opens */
+$('bdoff').checked = store.get('brief_off', false);
+$('bdoff').addEventListener('change', e => store.set('brief_off', e.target.checked));
+$('bdclose').addEventListener('click', () => $('bdlg').close());
+$('bdnews').addEventListener('click', () => { $('bdlg').close(); location.hash = 'news'; });
+setTimeout(async () => {
+  if (store.get('brief_off', false) || store.get('brief_day', '') === dayKey() || !$('setup').hidden) return;
+  await brief($('bdbody'));
+  if (document.querySelector('dialog[open]')) return;
+  store.set('brief_day', dayKey()); $('bdlg').showModal();
+}, 6000);
+
+/* ================= portfolio share card ================= */
+async function card() {
+  const st = pfStats(); if (!st.rows.length) return null;
+  try { await Promise.all([document.fonts.load('700 60px "IBM Plex Sans Arabic"'), document.fonts.load('400 30px "IBM Plex Sans Arabic"')]); } catch {}
+  const W = 1080, H = 1350, c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d'), F = (w, s) => `${w} ${s}px "IBM Plex Sans Arabic", "Hanken Grotesk", sans-serif`;
+  const T = (txt, x, y, font, color, align = 'right', dir = 'rtl') => { g.font = font; g.fillStyle = color; g.textAlign = align; g.direction = dir; g.fillText(txt, x, y); };
+  const bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#0a2540'); bg.addColorStop(1, '#0f2f50'); g.fillStyle = bg; g.fillRect(0, 0, W, H);
+  const up = '#5fe3a1', dn = '#ff5c8a', mute = '#9fb6cc', col = v => v >= 0 ? up : dn;
+  T('Omar Trading', 80, 110, F(700, 44), '#8fd3ff', 'left', 'ltr');
+  T(new Date().toLocaleDateString('ar-u-nu-latn', {day: 'numeric', month: 'long', year: 'numeric'}), W - 80, 110, F(400, 32), mute);
+  T('أداء محفظتي', W - 80, 230, F(700, 66), '#fff');
+  T(sign(st.ret), W - 80, 410, F(700, 150), col(st.ret), 'right', 'ltr');
+  T('العائد الكلي', W - 80, 465, F(400, 34), mute);
+  T(sign(st.dayp), 80, 410, F(700, 84), col(st.dayp), 'left', 'ltr');
+  T('تغير اليوم', 80, 465, F(400, 34), mute, 'left');
+  // sector donut
+  const bySec = {}; for (const r of st.rows) { const s = CO[r.s]?.sec || 'أخرى'; bySec[s] = (bySec[s] || 0) + r.v; }
+  const secs = Object.entries(bySec).sort((a, b) => b[1] - a[1]);
+  let a0 = -Math.PI / 2; g.lineWidth = 64;
+  secs.forEach(([, v], i) => { const a1 = a0 + v / st.tv * 2 * Math.PI; g.strokeStyle = OT.PAL[i % OT.PAL.length]; g.beginPath(); g.arc(270, 730, 160, a0, a1 - (secs.length > 1 ? .02 : 0)); g.stroke(); a0 = a1; });
+  T(String(secs.length), 270, 740, F(700, 56), '#fff', 'center', 'ltr'); T('قطاع', 270, 785, F(400, 28), mute, 'center');
+  T('التوزيع على القطاعات', W - 80, 580, F(700, 34), '#fff');
+  secs.slice(0, 6).forEach(([s, v], i) => {
+    const y = 640 + i * 56; g.fillStyle = OT.PAL[i % OT.PAL.length]; g.fillRect(W - 104, y - 22, 24, 24);
+    T(s, W - 120, y, F(400, 30), '#fff'); T((v / st.tv * 100).toFixed(0) + '%', 520, y, F(700, 30), mute, 'left', 'ltr');
+  });
+  // top holdings
+  T('أكبر المراكز', W - 80, 1000, F(700, 34), '#fff');
+  T('الوزن', 560, 1000, F(400, 26), mute, 'center'); T('العائد', 80, 1000, F(400, 26), mute, 'left');
+  st.rows.slice(0, 4).forEach((r, i) => {
+    const y = 1060 + i * 56;
+    T(OT.arName(r.s, r.s), W - 80, y, F(400, 32), '#fff');
+    T((r.v / st.tv * 100).toFixed(0) + '%', 560, y, F(700, 32), '#fff', 'center', 'ltr');
+    T(sign(r.ret), 80, y, F(700, 32), col(r.ret), 'left', 'ltr');
+  });
+  g.fillStyle = '#1d4469'; g.fillRect(80, H - 110, W - 160, 2);
+  T('النسب فقط، بدون مبالغ · للاطلاع وليست توصية', W / 2, H - 55, F(400, 28), mute, 'center');
+  return c;
+}
+$('shareb').addEventListener('click', async () => {
+  const c = await card();
+  if (!c) { alert('أضف أسهم لمحفظتك أولاً.'); return; }
+  const url = c.toDataURL('image/png'); $('shimg').src = url; $('shdl').href = url;
+  c.toBlob(b => {
+    const f = new File([b], 'omar-trading.png', {type: 'image/png'});
+    const ok = !!navigator.canShare?.({files: [f]}); $('shshare').hidden = !ok;
+    $('shshare').onclick = () => navigator.share({files: [f], title: 'أداء محفظتي'}).catch(() => {});
+  });
+  $('shdlg').showModal();
+});
+$('shclose').addEventListener('click', () => $('shdlg').close());
+}

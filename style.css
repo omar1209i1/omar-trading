@@ -214,3 +214,37 @@ textarea{width:100%;font:14px monospace;background:var(--bg2);color:var(--ink);b
 @media (prefers-reduced-motion:reduce){.think{animation:none}}
 
 [hidden]{display:none!important}
+/* ---- news, brief, voice, share, privacy ---- */
+.icon{padding:6px 10px;display:inline-flex;align-items:center}
+.icon .slash{display:none}.priv .icon .slash{display:inline}
+.priv #priv{color:var(--sky);border-color:var(--sky)}
+.priv #pfv :is(.n,.pfsum b):not(.nm .n):not(.pleg .n),.priv .money{filter:blur(8px);user-select:none}
+.brief{margin-bottom:30px}
+.brief h3,#bdbody h3{margin:0 0 2px;font-size:clamp(21px,2.6vw,27px)}
+.bl{list-style:none;padding:0;margin:0 0 14px;display:grid;gap:10px;line-height:1.7}
+.bai{margin-top:12px}
+.nwbar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-bottom:14px}
+.nwbar .sub{margin:0}
+#nwai{margin-bottom:16px}#nwai:empty{display:none}
+.nwl{list-style:none;padding:0;margin:0}
+.nwl>li{display:flex;gap:14px;padding:14px 0;border-bottom:1px solid var(--line);align-items:flex-start}
+.nwl img{width:96px;height:64px;object-fit:cover;border-radius:8px;flex:none;background:var(--bg2)}
+.nwl>li>div{min-width:0;flex:1}
+.nwl a{color:var(--ink);text-decoration:none;font-weight:600;display:block;text-align:left;line-height:1.45}
+.nwl a:hover{color:var(--sky)}
+.nwm{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;margin:6px 0 0;color:var(--mute);font-size:13px}
+.chip{min-height:0;padding:2px 10px;background:var(--line);border:0;color:var(--ink);font-size:13px}
+.sm{min-height:32px;padding:2px 12px;font-size:14px}
+.trn{margin-top:10px;background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:10px 14px;line-height:1.7}
+.trn p{margin:0 0 6px}
+.spk{margin-top:8px;min-height:36px;padding:4px 14px}
+#aimic.rec{border-color:var(--pink);color:var(--pink)}
+.autosp{margin:0 0 0 auto;font-size:14px}
+.nmlab{display:grid;gap:6px;font-size:14px;color:var(--mute);margin-bottom:12px}
+.nmlab input{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:9px 12px}
+.bdlg{max-width:min(560px,94vw)}
+.shdlg{max-width:min(460px,94vw)}
+.shdlg img{width:100%;border-radius:10px;display:block;margin-bottom:14px}
+.btnlink{display:inline-flex;align-items:center;min-height:44px;border-radius:999px;padding:6px 16px;text-decoration:none}
+@media (max-width:640px){.nwl img{width:72px;height:52px}}
+.brief .sub,#bdbody .sub{margin-bottom:12px}
