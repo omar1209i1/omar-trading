@@ -11,6 +11,7 @@ const store = {
 let mktOpen = null;
 let KEY = store.get('fh_key', '');
 let watch = store.get('watch', ['AAPL','MSFT','NVDA','AMZN','GOOGL','META','TSLA','JPM']);
+let rngSel = store.get('rng', '252'), histD = {}, FUND = null, port = store.get('port', []), editIdx = -1;
 let cur = null, quotes = {}, ticks = [], ws = null, wsSym = null, lastPx = null, pollT = null, curLoad = 0;
 const cache = {};
 
@@ -45,7 +46,7 @@ const arName = (s, name) => CO[s]?.n || name || s;
 
 /* ---------- setup ---------- */
 function showSetup(msg) {
-  $('setup').hidden = false; $('app').hidden = true;
+  $('setup').hidden = false; $('app').hidden = true; $('secv').hidden = true; $('pfv').hidden = true;
   $('kerr').hidden = !msg; $('kerr').textContent = msg || '';
 }
 $('kf').addEventListener('submit', async e => {
@@ -68,10 +69,10 @@ function drawTick() {
 }
 $('tick').addEventListener('click', e => { const b = e.target.closest('button'); if (b) location.hash = b.dataset.s; });
 async function pollWatch() {
-  for (const s of new Set([...watch, cur].filter(Boolean))) {
-    try { const q = await fh('/quote', {symbol: s}); if (q && q.c) { quotes[s] = q; if (s === cur) priceUpdate(q.c, q); } } catch (e) { if (e.code === 429) break; }
+  for (const s of new Set([...watch, cur, ...port.map(h => h.s)].filter(Boolean))) {
+    try { const q = await fh('/quote', {symbol: s}); if (q && q.c) { q._t = Date.now(); quotes[s] = q; if (s === cur && !$('app').hidden) priceUpdate(q.c, q); } } catch (e) { if (e.code === 429) break; }
   }
-  drawTick();
+  drawTick(); if (!$('pfv').hidden) drawPf();
 }
 $('star').addEventListener('click', () => {
   watch = watch.includes(cur) ? watch.filter(s => s !== cur) : [...watch, cur];
@@ -129,7 +130,7 @@ function priceUpdate(p, q) {
   lastPx = p;
   if (base) { const d = p - base, dp = d / base * 100; $('ch').textContent = (d >= 0 ? '+' : '') + f2(d) + ' (' + sign(dp) + ') اليوم'; $('ch').className = 'chg n ' + (d >= 0 ? 'up' : 'dn'); }
   ticks.push([Date.now(), p]); if (ticks.length > 2000) ticks.shift();
-  drawChart();
+  if (rngSel === 'live' || ticks.length < 2) drawChart();
 }
 function openWS(sym) {
   try {
@@ -149,24 +150,57 @@ function openWS(sym) {
   } catch {}
 }
 
+async function loadHist(sym) {
+  if (sym in histD) return histD[sym];
+  try { const r = await fetch('data/hist/' + encodeURIComponent(sym) + '.json'); histD[sym] = r.ok ? await r.json() : null; } catch { histD[sym] = null; }
+  return histD[sym];
+}
+function hint(t, closed, html) { $('chint')[html ? 'innerHTML' : 'textContent'] = t; $('chint').className = 'hint' + (closed ? ' closed' : ''); }
 function drawChart() {
-  const svg = $('chart'), W = svg.clientWidth, H = svg.clientHeight; if (!W) return;
-  const q = quotes[cur]; let pts = ticks.slice();
-  if (mktOpen === false && ticks.length < 3) { svg.style.display = 'none'; $('chint').textContent = closedNote(); $('chint').className = 'hint closed'; return; }
-  svg.style.display = ''; $('chint').className = 'hint'; $('chint').textContent = 'الرسم يتابع السعر لحظياً منذ فتحت الصفحة.';
-  if (pts.length < 2 && q) pts = [[Date.now() - 1, q.o || q.pc], [Date.now(), q.c]];
-  if (pts.length < 2) { svg.innerHTML = ''; return; }
-  const vals = pts.map(p => p[1]).concat(q?.pc ? [q.pc] : []);
+  const svg = $('chart'), q = quotes[cur];
+  let pts, ref = null, live = rngSel === 'live';
+  if (live) {
+    if (mktOpen === false && ticks.length < 3) { svg.style.display = 'none'; return hint(closedNote(), true); }
+    pts = ticks.slice();
+    if (pts.length < 2 && q) pts = [[Date.now() - 1, q.o || q.pc], [Date.now(), q.c]];
+    ref = q?.pc;
+  } else {
+    const h = histD[cur];
+    if (h === undefined) { svg.style.display = 'none'; return hint('جارٍ تحميل سجل الأسعار…'); }
+    if (!h) { svg.style.display = 'none'; return hint('لا يتوفر سجل أسعار لهذه الشركة لأنها خارج قائمة الـ217 شركة. اختر "اليوم" لمتابعة السعر اللحظي.', true); }
+    const n = rngSel === 'all' ? h.t.length : +rngSel;
+    pts = h.t.slice(-n).map((t, i) => [t * 864e5, h.c[h.c.length - Math.min(n, h.c.length) + i]]);
+    if (q?.c && q.t && Math.floor(q.t / 86400) > h.t[h.t.length - 1]) pts.push([Math.floor(q.t / 86400) * 864e5, q.c]);
+    ref = pts[0]?.[1];
+  }
+  svg.style.display = '';
+  const W = svg.clientWidth, H = svg.clientHeight; if (!W || !pts || pts.length < 2) { svg.innerHTML = ''; return; }
+  const last = pts[pts.length - 1][1];
+  if (live) hint('الرسم يتابع السعر لحظياً منذ فتحت الصفحة.');
+  else { const ch = (last / pts[0][1] - 1) * 100; hint(`التغير خلال الفترة: <b class="n ${ch >= 0 ? 'up' : 'dn'}">${sign(ch)}</b>، من <span class="n">$${f2(pts[0][1])}</span> إلى <span class="n">$${f2(last)}</span>`, false, true); }
+  const vals = pts.map(p => p[1]).concat(live && ref ? [ref] : []);
   let mn = Math.min(...vals), mx = Math.max(...vals); const pad = (mx - mn) * .1 || mn * .002 || 1; mn -= pad; mx += pad;
   const L = 8, R = W - 64, T = 10, B = H - 24, t0 = pts[0][0], t1 = pts[pts.length - 1][0];
   const x = t => L + (R - L) * (t - t0) / ((t1 - t0) || 1), y = v => B - (B - T) * (v - mn) / (mx - mn);
-  const up = !q?.pc || pts[pts.length - 1][1] >= q.pc, col = up ? 'var(--sky)' : 'var(--pink)', hex = up ? '#8fd3ff' : '#ff5c8a';
+  const up = !ref || last >= ref, col = up ? 'var(--sky)' : 'var(--pink)', hex = up ? '#8fd3ff' : '#ff5c8a';
   const d = pts.map((p, i) => (i ? 'L' : 'M') + x(p[0]).toFixed(1) + ',' + y(p[1]).toFixed(1)).join('');
   const grid = [0, 1, 2, 3].map(k => { const v = mn + (mx - mn) * (k + .5) / 4; return `<line x1="${L}" x2="${R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${R + 6}" y="${y(v) + 4}">${f2(v)}</text>`; }).join('');
-  const pc = q?.pc ? `<line x1="${L}" x2="${R}" y1="${y(q.pc)}" y2="${y(q.pc)}" stroke="var(--mute)" stroke-dasharray="4 4"/><text x="${L}" y="${y(q.pc) - 6}">إغلاق أمس ${f2(q.pc)}</text>` : '';
-  const tm = t => new Date(t).toLocaleTimeString('en-GB', {hour: '2-digit', minute: '2-digit'});
-  svg.innerHTML = `<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${hex}" stop-opacity=".35"/><stop offset="1" stop-color="${hex}" stop-opacity="0"/></linearGradient></defs>${grid}${pc}<path d="${d}L${R},${B}L${L},${B}Z" fill="url(#g)"/><path d="${d}" fill="none" stroke="${col}" stroke-width="2"/><circle cx="${x(t1)}" cy="${y(pts[pts.length - 1][1])}" r="5" fill="${col}"/><text x="${L}" y="${H - 4}">${tm(t0)}</text><text x="${R}" y="${H - 4}" text-anchor="end">${tm(t1)}</text>`;
+  const pc = live && ref ? `<line x1="${L}" x2="${R}" y1="${y(ref)}" y2="${y(ref)}" stroke="var(--mute)" stroke-dasharray="4 4"/><text x="${L}" y="${y(ref) - 6}">إغلاق أمس ${f2(ref)}</text>` : '';
+  const lab = t => live ? new Date(t).toLocaleTimeString('en-GB', {hour: '2-digit', minute: '2-digit'}) : new Date(t).toLocaleDateString('en-GB', {day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC'});
+  svg.innerHTML = `<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${hex}" stop-opacity=".35"/><stop offset="1" stop-color="${hex}" stop-opacity="0"/></linearGradient></defs>${grid}${pc}<path d="${d}L${R},${B}L${L},${B}Z" fill="url(#g)"/><path d="${d}" fill="none" stroke="${col}" stroke-width="2"/><circle cx="${x(t1)}" cy="${y(last)}" r="5" fill="${col}"/><text x="${L}" y="${H - 4}">${lab(t0)}</text><text x="${R}" y="${H - 4}" text-anchor="end">${lab(t1)}</text><line id="vl" y1="${T}" y2="${B}" stroke="var(--mute)" stroke-dasharray="3 3" visibility="hidden"/><circle id="dot" r="5" fill="${col}" visibility="hidden"/>`;
+  svg.onpointermove = e => {
+    const r = svg.getBoundingClientRect(), tx = t0 + (e.clientX - r.left - L) / (R - L) * (t1 - t0);
+    let i = 0; for (let k = 1; k < pts.length; k++) if (Math.abs(pts[k][0] - tx) < Math.abs(pts[i][0] - tx)) i = k;
+    const px = x(pts[i][0]), py = y(pts[i][1]);
+    $('vl').setAttribute('x1', px); $('vl').setAttribute('x2', px); $('vl').setAttribute('visibility', 'visible');
+    $('dot').setAttribute('cx', px); $('dot').setAttribute('cy', py); $('dot').setAttribute('visibility', 'visible');
+    const tp = $('tip'); tp.style.display = 'block'; tp.style.left = px + 'px'; tp.style.top = py + 'px'; tp.textContent = lab(pts[i][0]) + '  $' + f2(pts[i][1]);
+  };
+  svg.onpointerleave = () => { $('tip').style.display = 'none'; $('vl')?.setAttribute('visibility', 'hidden'); $('dot')?.setAttribute('visibility', 'hidden'); };
 }
+function rngBtns() { [...$('rng').children].forEach(b => b.setAttribute('aria-pressed', b.dataset.r === rngSel)); }
+$('rng').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; rngSel = b.dataset.r; store.set('rng', rngSel); rngBtns(); drawChart(); });
+rngBtns();
 const ro = new ResizeObserver(() => cur && drawChart()); ro.observe($('chart'));
 
 /* ---------- company ---------- */
@@ -220,6 +254,8 @@ async function show(sym) {
   cur = sym; ticks = []; lastPx = null; $('live').hidden = true;
   $('nm').textContent = arName(sym, sym); $('mt').textContent = sym; $('pr').textContent = '…'; $('ch').textContent = '';
   $('logo').hidden = true; $('bars').innerHTML = '<p class="sub">جارٍ التحميل…</p>'; $('marg').innerHTML = ''; $('news').innerHTML = '';
+  $('shb').innerHTML = ''; $('shcard').innerHTML = '';
+  loadHist(sym).then(() => { if (cur === sym) drawChart(); });
   starBtn(); drawTick(); document.title = arName(sym, sym) + ' · Omar Trading';
   try {
     const [p, q] = await Promise.all([cached('p_' + sym, () => fh('/stock/profile2', {symbol: sym}), 7 * 864e5), fh('/quote', {symbol: sym})]);
@@ -228,7 +264,7 @@ async function show(sym) {
     $('nm').textContent = arName(sym, p.name);
     $('mt').textContent = [sym, CO[sym]?.sec || p.finnhubIndustry, p.exchange?.split(/[ ,]/)[0]].filter(Boolean).join(' · ');
     if (p.logo) { $('logo').src = p.logo; $('logo').hidden = false; }
-    quotes[sym] = q; priceUpdate(q.c, q);
+    quotes[sym] = q; priceUpdate(q.c, q); drawChart(); shariaUI(sym, q.c);
     $('day').innerHTML = `<span>الافتتاح <b class="n">$${f2(q.o)}</b></span><span>أعلى اليوم <b class="n">$${f2(q.h)}</b></span><span>أدنى اليوم <b class="n">$${f2(q.l)}</b></span><span>إغلاق أمس <b class="n">$${f2(q.pc)}</b></span>`;
     openWS(sym);
     const to = new Date(), from = new Date(Date.now() - 10 * 864e5);
@@ -254,9 +290,9 @@ async function market() {
 }
 
 function start() {
-  $('setup').hidden = true; $('app').hidden = false;
+  $('setup').hidden = true;
   route(); market(); pollWatch();
-  clearInterval(pollT); pollT = setInterval(() => { if (document.visibilityState === 'visible') { pollWatch(); } }, 20000);
+  clearInterval(pollT); pollT = setInterval(() => { if (document.visibilityState === 'visible') { pollWatch(); } }, 30000);
   setInterval(market, 300000);
 }
 addEventListener('hashchange', () => { $('res').hidden = true; $('q').value = ''; if (KEY) route(); });
@@ -264,15 +300,16 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 
 /* ---------- views & sectors ---------- */
 function view(v) {
-  $('app').hidden = v !== 'co'; $('secv').hidden = v !== 'sec';
-  $('v-co').setAttribute('aria-selected', v === 'co'); $('v-sec').setAttribute('aria-selected', v === 'sec');
+  $('app').hidden = v !== 'co'; $('secv').hidden = v !== 'sec'; $('pfv').hidden = v !== 'pf';
+  $('v-co').setAttribute('aria-selected', v === 'co'); $('v-sec').setAttribute('aria-selected', v === 'sec'); $('v-pf').setAttribute('aria-selected', v === 'pf');
 }
 function route() {
   const h = decodeURIComponent(location.hash.slice(1));
-  if (h === 'sectors') { view('sec'); drawSectors(); } else show(h);
+  if (h === 'sectors') { view('sec'); drawSectors(); } else if (h === 'portfolio') { view('pf'); drawPf(); pollPort(); } else show(h);
 }
 $('v-co').addEventListener('click', () => { location.hash = cur || watch[0] || 'AAPL'; });
 $('v-sec').addEventListener('click', () => { location.hash = 'sectors'; });
+$('v-pf').addEventListener('click', () => { location.hash = 'portfolio'; });
 const secNames = Object.keys(SECTORS);
 let sec = store.get('sec', secNames[0]), order = 'def', secLoad = 0;
 if (!SECTORS[sec]) sec = secNames[0];
@@ -283,9 +320,10 @@ function drawSectors() {
 }
 function drawList() {
   let l = SECTORS[sec].slice();
+  if ($('halal').checked) l = l.filter(([t]) => sharia(t, quotes[t]?.c).st === 'ok');
   if (order !== 'def') l.sort((a, b) => ((quotes[b[0]]?.dp ?? -1e9 * (order === 'up' ? 1 : -1)) - (quotes[a[0]]?.dp ?? -1e9 * (order === 'up' ? 1 : -1))) * (order === 'up' ? 1 : -1));
   $('list').innerHTML = l.map(([t, n]) => { const q = quotes[t];
-    return `<button data-s="${esc(t)}"><b>${esc(n)}</b><span class="n p">${q ? '$' + f2(q.c) : '…'}</span><small class="n">${esc(t)}</small><small class="n p ${q ? (q.dp >= 0 ? 'up' : 'dn') : ''}">${q ? sign(q.dp) : ''}</small></button>`; }).join('');
+    return `<button data-s="${esc(t)}"><b>${esc(n)}</b><span class="n p">${q ? '$' + f2(q.c) : '…'}</span><small class="n">${esc(t)}</small><small class="n p ${q ? (q.dp >= 0 ? 'up' : 'dn') : ''}">${q ? sign(q.dp) : ''}</small>${FUND ? badge(sharia(t, q?.c)) : ''}</button>`; }).join('') || '<p class="sub">لا توجد شركات متوافقة تقديرياً في هذا القطاع.</p>';
 }
 async function loadSector() {
   const my = ++secLoad;
@@ -297,6 +335,8 @@ async function loadSector() {
 }
 $('chips').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; sec = b.dataset.c; store.set('sec', sec); drawSectors(); });
 document.querySelector('.sort').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; order = b.dataset.o; document.querySelectorAll('.sort button').forEach(x => x.setAttribute('aria-pressed', x === b)); drawList(); });
+$('halal').checked = store.get('halal', false);
+$('halal').addEventListener('change', e => { store.set('halal', e.target.checked); drawList(); });
 $('list').addEventListener('click', e => { const b = e.target.closest('button'); if (b) location.hash = b.dataset.s; });
 
 /* ---------- analysis ---------- */
@@ -351,6 +391,99 @@ function analyse(m, q, f, name) {
   $('verdict').innerHTML = `الصورة المالية لشركة <b>${esc(name)}</b> <b>${v}</b>. نقاط القوة: <b class="n">${gd}</b>، ونقاط تحتاج انتباه: <b class="n">${bd}</b>.`;
   $('an').innerHTML = out.map(x => `<div class="ai ${x.cls}"><h3>${esc(x.t)}<span class="tg">${esc(x.tag)}</span></h3><p>${esc(x.txt)}</p></div>`).join('');
 }
+
+/* ---------- sharia screen (estimate) ---------- */
+fetch('data/fund.json').then(r => r.ok ? r.json() : null).then(d => { FUND = d; if (!FUND) return; if (!$('secv').hidden) drawList(); if (cur && !$('app').hidden) shariaUI(cur, quotes[cur]?.c); if (!$('pfv').hidden) drawPf(); }).catch(() => {});
+function sharia(t, price) {
+  const a = ACT[t], f = FUND?.f?.[t];
+  if (a && a[0] === 'x') return {st: 'no', lab: 'غير متوافق', why: [a[1]]};
+  if (!f || !f.shares) return a ? {st: 'rev', lab: 'يحتاج مراجعة', why: [a[1]]} : {st: 'na', lab: 'لا تتوفر بيانات', why: ['الشركة خارج قائمة الشركات المفحوصة.']};
+  const mc = (price || f.close) * f.shares, dr = (f.debt || 0) / mc, cr = (f.cash || 0) / mc, why = [];
+  let st = a ? 'rev' : 'ok';
+  if (a) why.push(a[1]);
+  why.push(`الديون ${(dr * 100).toFixed(1)}% من القيمة السوقية، والحد الأعلى 30%${dr >= .3 ? ' (تتجاوز الحد)' : ''}.`);
+  why.push(`النقد والاستثمارات قصيرة الأجل ${(cr * 100).toFixed(1)}% من القيمة السوقية، والحد الأعلى 30%${cr >= .3 ? ' (تتجاوز الحد)' : ''}.`);
+  if (dr >= .3 || cr >= .3) st = 'no';
+  return {st, lab: {ok: 'متوافق (تقديري)', no: 'غير متوافق', rev: 'يحتاج مراجعة'}[st], why};
+}
+const badge = r => `<span class="bdg ${r.st}">${esc(r.lab)}</span>`;
+function shariaUI(t, price) {
+  if (!FUND) return;
+  const r = sharia(t, price);
+  $('shb').innerHTML = 'الشريعة: ' + badge(r);
+  $('shcard').innerHTML = `<h3>التوافق مع الشريعة ${badge(r)}</h3><ul>${r.why.map(w => `<li>${esc(w)}</li>`).join('')}</ul><small>تقدير آلي مبني على نسب مالية قريبة من معيار هيئة المحاسبة والمراجعة للمؤسسات المالية الإسلامية (أيوفي)، ولا يفحص نسبة الإيرادات غير المباحة داخل الشركة. بيانات الميزانية بتاريخ ${esc(FUND.updated)}. للتأكد ارجع لجهة شرعية معتمدة.</small>`;
+}
+
+/* ---------- portfolio ---------- */
+const PAL = ['#8fd3ff', '#ff5c8a', '#5fe3a1', '#f5c451', '#b79cff', '#ff9f5a', '#4fd1c5', '#e879f9', '#a3e635', '#fda4af', '#93c5fd', '#fcd34d', '#9fb6cc'];
+const fq = v => Number(v).toLocaleString('en-US', {maximumFractionDigits: 4});
+$('tickers').innerHTML = Object.entries(CO).map(([t, c]) => `<option value="${esc(t)}">${esc(c.n)}</option>`).join('');
+function savePort() { store.set('port', port); }
+async function pollPort() {
+  for (const h of port) {
+    if (quotes[h.s] && Date.now() - (quotes[h.s]._t || 0) < 30e3) continue;
+    try { const q = await fh('/quote', {symbol: h.s}); if (q && q.c) { q._t = Date.now(); quotes[h.s] = q; drawPf(); } } catch (e) { if (e.code === 429) break; }
+  }
+}
+function arc(cx, cy, r, a0, a1) {
+  const p = a => [cx + r * Math.sin(a), cy - r * Math.cos(a)], [x0, y0] = p(a0), [x1, y1] = p(a1);
+  return `M${x0},${y0}A${r},${r} 0 ${a1 - a0 > Math.PI ? 1 : 0} 1 ${x1},${y1}`;
+}
+function drawPf() {
+  let tv = 0, tc = 0, td = 0, okv = 0, missing = 0;
+  const bySec = {};
+  const rows = port.map((h, i) => {
+    const q = quotes[h.s], p = q?.c, cost = h.q * h.c, val = p ? p * h.q : null;
+    if (val != null) { tv += val; tc += cost; td += (q.d || 0) * h.q; if (FUND && sharia(h.s, p).st === 'ok') okv += val; } else missing++;
+    const sc = CO[h.s]?.sec || 'أخرى'; bySec[sc] = (bySec[sc] || 0) + (val ?? cost);
+    const pl = val != null ? val - cost : null, plp = pl != null && cost ? pl / cost * 100 : null;
+    return `<tr><td class="nm"><b>${esc(arName(h.s, h.s))}</b><small class="n">${esc(h.s)}</small></td><td data-l="الكمية"><span class="n">${fq(h.q)}</span></td><td data-l="متوسط الشراء"><span class="n">$${f2(h.c)}</span></td><td data-l="السعر الحالي"><span class="n">${p ? '$' + f2(p) : '…'}</span></td><td data-l="القيمة"><span class="n">${val != null ? '$' + f2(val) : '…'}</span></td><td data-l="الربح / الخسارة" class="${pl >= 0 ? 'up' : 'dn'}">${pl != null ? `<b class="n">${pl >= 0 ? '+' : '-'}$${f2(Math.abs(pl))}</b> <small class="n">${sign(plp)}</small>` : ''}</td><td class="ac"><div class="act"><button class="ghost" data-e="${i}">تعديل</button><button class="ghost" data-d="${i}">حذف</button></div></td></tr>`;
+  });
+  $('pt').innerHTML = `<thead><tr><th>السهم</th><th>الكمية</th><th>متوسط الشراء</th><th>السعر الحالي</th><th>القيمة</th><th>الربح / الخسارة</th><th></th></tr></thead><tbody>${rows.join('') || '<tr><td colspan="7" class="empty">محفظتك فاضية. أضف أول سهم من النموذج تحت: اكتب الرمز والكمية ومتوسط سعر الشراء.</td></tr>'}</tbody>`;
+  const pl = tv - tc, plp = tc ? pl / tc * 100 : 0, base = tv - td;
+  $('pfsum').innerHTML = port.length ? [
+    ['قيمة المحفظة', '$' + f2(tv), ''],
+    ['الربح / الخسارة', (pl >= 0 ? '+' : '-') + '$' + f2(Math.abs(pl)), pl >= 0 ? 'up' : 'dn', sign(plp)],
+    ['تغير اليوم', (td >= 0 ? '+' : '-') + '$' + f2(Math.abs(td)), td >= 0 ? 'up' : 'dn', base ? sign(td / base * 100) : ''],
+    ['المتوافق شرعياً (تقديري)', tv ? (okv / tv * 100).toFixed(0) + '%' : '—', '', 'من قيمة المحفظة'],
+  ].map(([a, b, c, d]) => `<div><small>${a}</small><b class="n ${c}">${esc(b)}</b>${d ? `<small class="n">${esc(d)}</small>` : ''}</div>`).join('') + (missing ? `<div><small>جارٍ جلب أسعار ${missing} سهم…</small></div>` : '') : '';
+  const tot = Object.values(bySec).reduce((a, b) => a + b, 0);
+  const ent = Object.entries(bySec).sort((a, b) => b[1] - a[1]);
+  let a0 = 0;
+  $('pie').innerHTML = tot ? (ent.length === 1 ? `<circle cx="100" cy="100" r="70" fill="none" stroke="${PAL[0]}" stroke-width="40"/>` : ent.map(([sc, v], i) => { const a1 = a0 + v / tot * 2 * Math.PI, d = arc(100, 100, 70, a0, a1 - .01); a0 = a1; return `<path d="${d}" fill="none" stroke="${PAL[i % PAL.length]}" stroke-width="40"/>`; }).join('')) + `<text x="100" y="96" text-anchor="middle" fill="var(--ink)" font-size="22" font-family="Hanken Grotesk">${ent.length}</text><text x="100" y="118" text-anchor="middle" fill="var(--mute)" font-size="12">قطاع</text>` : '<circle cx="100" cy="100" r="70" fill="none" stroke="var(--line)" stroke-width="40"/>';
+  $('pleg').innerHTML = ent.map(([sc, v], i) => `<li><i style="background:${PAL[i % PAL.length]}"></i><span>${esc(sc)}</span><span class="n">${(v / tot * 100).toFixed(1)}%</span></li>`).join('');
+}
+function resetForm() { editIdx = -1; $('pform').reset(); $('pfh').textContent = 'إضافة سهم'; $('padd').textContent = 'إضافة'; $('pcancel').hidden = true; $('ps').disabled = false; $('perr').hidden = true; }
+$('pform').addEventListener('submit', async e => {
+  e.preventDefault();
+  const s = $('ps').value.trim().toUpperCase(), q = +$('pq').value, c = +$('pc').value;
+  const err = t => { $('perr').textContent = t; $('perr').hidden = false; };
+  if (!s || !(q > 0) || !(c > 0)) return err('اكتب الرمز، وكمية وسعر أكبر من صفر.');
+  if (editIdx < 0 && !CO[s] && !quotes[s]) {
+    try { const qq = await fh('/quote', {symbol: s}); if (!qq || !qq.c) return err('لم نجد الرمز ' + s + '. تأكد منه.'); qq._t = Date.now(); quotes[s] = qq; } catch { return err('تعذر التحقق من الرمز، حاول مرة ثانية.'); }
+  }
+  if (editIdx >= 0) port[editIdx] = {s: port[editIdx].s, q, c};
+  else { const ex = port.find(h => h.s === s); if (ex) { const nq = ex.q + q; ex.c = (ex.q * ex.c + q * c) / nq; ex.q = nq; } else port.push({s, q, c}); }
+  savePort(); resetForm(); drawPf(); pollPort();
+});
+$('pcancel').addEventListener('click', resetForm);
+$('pt').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.e != null) { const h = port[+b.dataset.e]; editIdx = +b.dataset.e; $('ps').value = h.s; $('ps').disabled = true; $('pq').value = h.q; $('pc').value = +h.c.toFixed(4); $('pfh').textContent = 'تعديل ' + arName(h.s, h.s); $('padd').textContent = 'حفظ'; $('pcancel').hidden = false; $('pq').focus(); }
+  if (b.dataset.d != null) {
+    if (b.dataset.sure) { port.splice(+b.dataset.d, 1); savePort(); resetForm(); drawPf(); }
+    else { b.dataset.sure = 1; b.textContent = 'تأكيد الحذف'; b.classList.add('dn'); setTimeout(() => { if (b.isConnected) { delete b.dataset.sure; b.textContent = 'حذف'; b.classList.remove('dn'); } }, 3000); }
+  }
+});
+document.querySelector('.bk').addEventListener('toggle', e => { if (e.target.open) { $('bkt').value = JSON.stringify(port); $('bkmsg').textContent = ''; } });
+$('bkcopy').addEventListener('click', async () => { try { await navigator.clipboard.writeText($('bkt').value); $('bkmsg').textContent = 'تم النسخ.'; } catch { $('bkt').select(); $('bkmsg').textContent = 'حدد النص وانسخه يدوياً.'; } });
+$('bkload').addEventListener('click', () => {
+  try {
+    const d = JSON.parse($('bkt').value);
+    if (!Array.isArray(d) || !d.every(h => typeof h.s === 'string' && h.q > 0 && h.c > 0)) throw 0;
+    port = d.map(h => ({s: h.s.toUpperCase(), q: +h.q, c: +h.c})); savePort(); drawPf(); pollPort(); $('bkmsg').textContent = 'تمت الاستعادة: ' + port.length + ' سهم.';
+  } catch { $('bkmsg').textContent = 'النص غير صحيح. الصق النسخة كما هي.'; }
+});
 
 if (KEY) start(); else showSetup();
 }

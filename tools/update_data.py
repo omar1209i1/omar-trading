@@ -1,0 +1,83 @@
+"""Daily data job for Omar Trading (runs on GitHub Actions).
+
+Writes:
+  data/hist/<TICKER>.json  5 years of daily closes: {"t": [days since 1970-01-01], "c": [close]}
+  data/fund.json           per ticker: total debt, cash + short-term investments, shares (for the Sharia screen)
+Source: Yahoo Finance public chart and fundamentals endpoints.
+"""
+import json, os, re, sys, time, urllib.request
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+UA = {"User-Agent": "Mozilla/5.0"}
+TY = ("annualTotalDebt,quarterlyTotalDebt,annualCashCashEquivalentsAndShortTermInvestments,"
+      "quarterlyCashCashEquivalentsAndShortTermInvestments,annualOrdinarySharesNumber,quarterlyOrdinarySharesNumber")
+
+
+def get(url):
+    for i in range(4):
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=60) as r:
+                return json.loads(r.read())
+        except Exception as e:
+            print("retry", url, e, file=sys.stderr)
+            time.sleep(2 ** i + 1)
+    raise RuntimeError(url)
+
+
+def tickers():
+    src = open(os.path.join(ROOT, "companies.js"), encoding="utf8").read()
+    return re.findall(r"\['([A-Z.]+)','", src)
+
+
+def hist(t):
+    y = get(f"https://query1.finance.yahoo.com/v8/finance/chart/{t.replace('.', '-')}?range=5y&interval=1d")["chart"]["result"][0]
+    ts, cl = y["timestamp"], y["indicators"]["quote"][0]["close"]
+    pts = [(a // 86400, round(c, 2)) for a, c in zip(ts, cl) if c is not None]
+    return {"t": [p[0] for p in pts], "c": [p[1] for p in pts]}
+
+
+def latest(series):
+    vals = [x for x in (series or []) if x]
+    return max(vals, key=lambda x: x["asOfDate"])["reportedValue"]["raw"] if vals else None
+
+
+def fund(t):
+    d = get(f"https://query1.finance.yahoo.com/ws/fundamentals-timeseries/v1/finance/timeseries/{t.replace('.', '-')}"
+            f"?type={TY}&period1=1600000000&period2=1900000000")
+    o = {r["meta"]["type"][0]: r.get(r["meta"]["type"][0]) for r in d["timeseries"]["result"]}
+    pick = lambda k: latest(o.get("quarterly" + k)) or latest(o.get("annual" + k))
+    sh = pick("OrdinarySharesNumber")
+    if t == "BRK.B" and sh and sh < 1e8:
+        sh *= 1500  # class A count -> B equivalents
+    return {"debt": pick("TotalDebt"), "cash": pick("CashCashEquivalentsAndShortTermInvestments"), "shares": sh}
+
+
+def main():
+    fnd, ok, bad = {}, 0, []
+    for t in tickers():
+        try:
+            h = hist(t)
+            with open(os.path.join(ROOT, "data", "hist", t + ".json"), "w") as f:
+                json.dump(h, f, separators=(",", ":"))
+            fnd[t] = fund(t)
+            fnd[t]["close"] = h["c"][-1]
+            ok += 1
+        except Exception as e:
+            bad.append(t)
+            print("FAILED", t, e, file=sys.stderr)
+        time.sleep(0.4)
+    if ok < 50:
+        sys.exit(f"only {ok} tickers fetched, keeping old data")
+    old = {}
+    p = os.path.join(ROOT, "data", "fund.json")
+    if os.path.exists(p):
+        old = json.load(open(p)).get("f", {})
+    for t in bad:
+        if t in old:
+            fnd[t] = old[t]
+    json.dump({"updated": time.strftime("%Y-%m-%d", time.gmtime()), "f": fnd}, open(p, "w"), separators=(",", ":"))
+    print(f"ok {ok}, failed {len(bad)}: {bad}")
+
+
+if __name__ == "__main__":
+    main()

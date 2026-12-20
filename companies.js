@@ -15,3 +15,14 @@ const SECTORS = {
 };
 const CO = {};
 for (const [sec, list] of Object.entries(SECTORS)) for (const [s, n] of list) CO[s] = {n, sec};
+
+// تصنيف النشاط للمؤشر الشرعي التقديري:
+// x = النشاط الأساسي غير متوافق، r = نشاط مختلط يحتاج مراجعة. بقية الشركات تُفحص بالنسب المالية فقط.
+const ACT = {};
+for (const t of ['JPM','BAC','WFC','C','GS','MS','AXP','COF','USB','PNC','SCHW','BLK','BX','KKR','AIG','MET','PGR','BRK.B','HOOD']) ACT[t] = ['x', 'خدمات مالية قائمة على الفائدة أو التأمين التقليدي'];
+for (const t of ['STZ']) ACT[t] = ['x', 'نشاطها الأساسي المشروبات الكحولية'];
+for (const t of ['PM','MO']) ACT[t] = ['x', 'نشاطها الأساسي التبغ'];
+for (const t of ['V','MA','SPGI','MCO','CME','ICE','PYPL','COIN']) ACT[t] = ['r', 'خدمات مالية، وجزء من دخلها قد يكون من الفوائد أو المشتقات'];
+for (const t of ['DIS','NFLX','WBD','CMCSA']) ACT[t] = ['r', 'إعلام وترفيه، ويختلف الحكم حسب المحتوى'];
+for (const t of ['MAR','HLT','RCL']) ACT[t] = ['r', 'فنادق أو رحلات بحرية، وقد تشمل إيرادات من الكحول أو القمار'];
+for (const t of ['PLD','AMT','EQIX','CCI','SPG','O','PSA','WELL','DLR']) ACT[t] = ['r', 'صندوق عقاري، ويعتمد الحكم على نوع المستأجرين وطريقة التمويل'];

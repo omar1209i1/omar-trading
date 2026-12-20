@@ -32,6 +32,7 @@
   <div class="views" role="tablist">
     <button id="v-co" role="tab" aria-selected="true">الشركة</button>
     <button id="v-sec" role="tab" aria-selected="false">القطاعات</button>
+    <button id="v-pf" role="tab" aria-selected="false">محفظتي</button>
   </div>
   <nav class="tick" id="tick" aria-label="قائمة المتابعة"></nav>
 </div></header>
@@ -51,8 +52,45 @@
   <h2>القطاعات</h2>
   <p class="sub" id="seccount">أشهر وأكبر الشركات الأمريكية مقسمة حسب القطاع. اضغط على أي شركة لتحليلها.</p>
   <div class="chips scroll" id="chips"></div>
+  <label class="hal"><input type="checkbox" id="halal"> اعرض المتوافقة مع الشريعة فقط (تقديري)</label>
   <div class="sort"><span>ترتيب:</span><button class="ghost" data-o="def" aria-pressed="true">الافتراضي</button><button class="ghost" data-o="up" aria-pressed="false">الأكثر ارتفاعاً</button><button class="ghost" data-o="dn" aria-pressed="false">الأكثر انخفاضاً</button></div>
   <div class="list" id="list"></div>
+</div></section>
+</main>
+
+<main id="pfv" hidden>
+<section class="band"><div class="wrap">
+  <h2>محفظتي</h2>
+  <div class="pfsum" id="pfsum"></div>
+  <div class="pfgrid">
+    <div class="pftab">
+      <div class="scroll"><table class="pt" id="pt"></table></div>
+      <form id="pform" class="pform">
+        <h3 id="pfh">إضافة سهم</h3>
+        <div class="pfi">
+          <label>الرمز<input id="ps" list="tickers" autocomplete="off" placeholder="AAPL" dir="ltr" required></label>
+          <label>الكمية<input id="pq" type="number" step="any" min="0" inputmode="decimal" placeholder="10" required></label>
+          <label>متوسط سعر الشراء ($)<input id="pc" type="number" step="any" min="0" inputmode="decimal" placeholder="250.00" required></label>
+        </div>
+        <div class="dbtn"><button type="button" class="ghost" id="pcancel" hidden>إلغاء</button><button type="submit" class="pri" id="padd">إضافة</button></div>
+        <p class="err" id="perr" hidden></p>
+      </form>
+      <datalist id="tickers"></datalist>
+    </div>
+    <div class="pfpie">
+      <h3>التوزيع على القطاعات</h3>
+      <svg id="pie" viewBox="0 0 200 200" role="img" aria-label="توزيع المحفظة على القطاعات"></svg>
+      <ul class="pleg" id="pleg"></ul>
+    </div>
+  </div>
+  <details class="bk">
+    <summary>نسخة احتياطية للمحفظة</summary>
+    <p class="sub">المحفظة محفوظة في هذا الجهاز فقط. انسخ النص واحفظه، والصقه هنا في جهاز ثاني ثم اضغط استعادة.</p>
+    <textarea id="bkt" rows="4" dir="ltr" aria-label="بيانات المحفظة"></textarea>
+    <div class="dbtn"><button class="ghost" id="bkcopy">نسخ</button><button class="pri" id="bkload">استعادة</button></div>
+    <p class="sub" id="bkmsg"></p>
+  </details>
+  <p class="sub">الأرباح والخسائر محسوبة على آخر سعر، ولا تشمل العمولات أو الضرائب.</p>
 </div></section>
 </main>
 
@@ -60,12 +98,15 @@
 <section class="band"><div class="wrap hero">
   <div class="idt">
     <img id="logo" alt="" hidden>
-    <div><p class="name" id="nm">—</p><p class="meta" id="mt"></p></div>
+    <div><p class="name" id="nm">—</p><p class="meta" id="mt"></p><p class="shb" id="shb"></p></div>
     <button id="star" class="ghost star" aria-pressed="false">+ للمتابعة</button>
   </div>
   <div class="px"><span class="big n" id="pr">—</span><span class="chg n" id="ch"></span><span id="live" class="live" hidden>مباشر</span></div>
   <div class="day" id="day"></div>
-  <div class="cw"><svg id="chart" role="img" aria-label="حركة السعر منذ فتح التطبيق"></svg></div>
+  <div class="rng" id="rng">
+    <button data-r="live">اليوم</button><button data-r="22">شهر</button><button data-r="130">6 شهور</button><button data-r="252" aria-pressed="true">سنة</button><button data-r="all">5 سنوات</button>
+  </div>
+  <div class="cw"><svg id="chart" role="img" aria-label="رسم بياني لسعر السهم"></svg><div id="tip"></div></div>
   <p class="hint" id="chint">الرسم يتابع السعر لحظياً منذ فتحت الصفحة.</p>
 </div></section>
 
@@ -76,6 +117,7 @@
 
 <section class="band"><div class="wrap">
   <h2 id="anh">التحليل</h2>
+  <div class="shcard" id="shcard"></div>
   <p class="verdict" id="verdict"></p>
   <div class="an" id="an"></div>
 </div></section>
