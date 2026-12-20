@@ -42,7 +42,7 @@ async function cached(k, fn, ttl = 3600e3) {
   if (ttl > 600e3) store.set('c_' + k, cache[k]);
   return v;
 }
-const arName = (s, name) => CO[s]?.n || name || s;
+const arName = (s, name) => CO[s]?.n || FUNDS[s]?.[0] || name || s;
 
 /* ---------- setup ---------- */
 function showSetup(msg) {
@@ -400,6 +400,11 @@ function analyse(m, q, f, name) {
 
 /* ---------- sharia screen (estimate) ---------- */
 function sharia(t, price) {
+  if (FUNDS[t]) return [
+    {st: 'no', lab: 'غير متوافق', why: ['صندوق مؤشر عام غير مفلتر شرعياً، ويضم شركات غير متوافقة مثل البنوك التقليدية.']},
+    {st: 'ok', lab: 'متوافق (حسب الصندوق)', why: ['صندوق يتبع مؤشراً مفلتراً شرعياً، والفحص والتطهير يتمان من مُصدر الصندوق حسب نشرته.']},
+    {st: 'rev', lab: 'يحتاج مراجعة', why: ['صندوق ذهب، وحكم تملك الذهب عن طريق الصناديق محل خلاف بين العلماء.']},
+  ][FUNDS[t][1]];
   const a = ACT[t], f = FUND?.f?.[t];
   if (a && a[0] === 'x') return {st: 'no', lab: 'غير متوافق', why: [a[1]]};
   if (!f || !f.shares) return a ? {st: 'rev', lab: 'يحتاج مراجعة', why: [a[1]]} : {st: 'na', lab: 'لا تتوفر بيانات', why: ['الشركة خارج قائمة الشركات المفحوصة.']};
@@ -422,12 +427,26 @@ function shariaUI(t, price) {
 /* ---------- portfolio ---------- */
 const PAL = ['#8fd3ff', '#ff5c8a', '#5fe3a1', '#f5c451', '#b79cff', '#ff9f5a', '#4fd1c5', '#e879f9', '#a3e635', '#fda4af', '#93c5fd', '#fcd34d', '#9fb6cc'];
 const fq = v => Number(v).toLocaleString('en-US', {maximumFractionDigits: 4});
-$('tickers').innerHTML = Object.entries(CO).map(([t, c]) => `<option value="${esc(t)}">${esc(c.n)}</option>`).join('');
+$('tickers').innerHTML = [...Object.entries(CO).map(([t, c]) => [t, c.n]), ...Object.entries(FUNDS).map(([t, f]) => [t, f[0]])].map(([t, n]) => `<option value="${esc(t)}">${esc(n)}</option>`).join('');
 function savePort() { store.set('port', port); }
+/* funds Finnhub's free plan doesn't quote: prices from data/q.json (Yahoo, every 15 min in market hours), else the last daily close */
+let QF = null;
+async function loadQF() { try { const r = await fetch('data/q.json', {cache: 'no-cache'}); if (r.ok) QF = await r.json(); } catch {} }
+function fbQuote(s) {
+  const a = QF?.q?.[s], f = FUND?.f?.[s], c = a?.[0] || f?.close, pc = a ? a[1] : f?.prev;
+  if (!c) return false;
+  if (quotes[s] && !quotes[s]._fb) return true;
+  quotes[s] = {c, pc, d: pc ? c - pc : 0, dp: pc ? (c / pc - 1) * 100 : 0, t: a?.[2] || 0, _t: Date.now(), _fb: 1};
+  return true;
+}
+const applyQF = () => { let n = 0; for (const h of port) if (FUNDS[h.s] && (!quotes[h.s] || quotes[h.s]._fb)) n += fbQuote(h.s); if (n && !$('pfv').hidden) drawPf(); };
+loadQF().then(applyQF);
+setInterval(() => { if (document.visibilityState === 'visible' && port.some(h => FUNDS[h.s])) loadQF().then(applyQF); }, 300e3);
 async function pollPort() {
   for (const h of port) {
-    if (quotes[h.s] && Date.now() - (quotes[h.s]._t || 0) < 30e3) continue;
-    try { const q = await fh('/quote', {symbol: h.s}); if (q && q.c) { q._t = Date.now(); quotes[h.s] = q; drawPf(); } } catch (e) { if (e.code === 429) break; }
+    if (quotes[h.s] && Date.now() - (quotes[h.s]._t || 0) < (quotes[h.s]._fb ? 300e3 : 30e3)) continue;
+    try { const q = await fh('/quote', {symbol: h.s}); if (q && q.c) { q._t = Date.now(); quotes[h.s] = q; drawPf(); } else if (fbQuote(h.s)) drawPf(); }
+    catch (e) { if (fbQuote(h.s)) drawPf(); if (e.code === 429) break; }
   }
 }
 function arc(cx, cy, r, a0, a1) {
@@ -440,7 +459,7 @@ function drawPf() {
   const rows = port.map((h, i) => {
     const q = quotes[h.s], p = q?.c, cost = h.q * h.c, val = p ? p * h.q : null;
     if (val != null) { tv += val; tc += cost; td += (q.d || 0) * h.q; if (FUND && sharia(h.s, p).st === 'ok') okv += val; } else missing++;
-    const sc = CO[h.s]?.sec || 'أخرى'; bySec[sc] = (bySec[sc] || 0) + (val ?? cost);
+    const sc = CO[h.s]?.sec || (FUNDS[h.s] ? 'صناديق المؤشرات' : 'أخرى'); bySec[sc] = (bySec[sc] || 0) + (val ?? cost);
     const pl = val != null ? val - cost : null, plp = pl != null && cost ? pl / cost * 100 : null;
     return `<tr><td class="nm"><b>${esc(arName(h.s, h.s))}</b><small class="n">${esc(h.s)}</small></td><td data-l="الكمية"><span class="n">${fq(h.q)}</span></td><td data-l="متوسط الشراء"><span class="n">$${f2(h.c)}</span></td><td data-l="السعر الحالي"><span class="n">${p ? '$' + f2(p) : '…'}</span></td><td data-l="القيمة"><span class="n">${val != null ? '$' + f2(val) : '…'}</span></td><td data-l="الربح / الخسارة" class="${pl >= 0 ? 'up' : 'dn'}">${pl != null ? `<b class="n">${pl >= 0 ? '+' : '-'}$${f2(Math.abs(pl))}</b> <small class="n">${sign(plp)}</small>` : ''}</td><td class="ac"><div class="act"><button class="ghost" data-e="${i}">تعديل</button><button class="ghost" data-d="${i}">حذف</button></div></td></tr>`;
   });
@@ -465,7 +484,8 @@ $('pform').addEventListener('submit', async e => {
   const s = $('ps').value.trim().toUpperCase(), q = +$('pq').value, c = +$('pc').value;
   const err = t => { $('perr').textContent = t; $('perr').hidden = false; };
   if (!s || !(q > 0) || !(c > 0)) return err('اكتب الرمز، وكمية وسعر أكبر من صفر.');
-  if (editIdx < 0 && !CO[s] && !quotes[s]) {
+  if (editIdx < 0 && FUNDS[s]) fbQuote(s);
+  else if (editIdx < 0 && !CO[s] && !quotes[s]) {
     try { const qq = await fh('/quote', {symbol: s}); if (!qq || !qq.c) return err('لم نجد الرمز ' + s + '. تأكد منه.'); qq._t = Date.now(); quotes[s] = qq; } catch { return err('تعذر التحقق من الرمز، حاول مرة ثانية.'); }
   }
   if (editIdx >= 0) port[editIdx] = {s: port[editIdx].s, q, c};
@@ -498,6 +518,6 @@ const OT = window.OT = {
   quotes, metric: {}, coName: '',
   get cur() { return cur; }, get port() { return port; }, get FUND() { return FUND; }, get mktOpen() { return mktOpen; }, get watch() { return watch; },
 };
-fetch('data/fund.json').then(r => r.ok ? r.json() : null).then(d => { FUND = d; if (!FUND) return; if (!$('secv').hidden) drawList(); if (cur && !$('app').hidden) shariaUI(cur, quotes[cur]?.c); if (!$('pfv').hidden) drawPf(); window.OTX?.fund?.(); }).catch(() => {});
+fetch('data/fund.json').then(r => r.ok ? r.json() : null).then(d => { FUND = d; if (!FUND) return; applyQF(); if (!$('secv').hidden) drawList(); if (cur && !$('app').hidden) shariaUI(cur, quotes[cur]?.c); if (!$('pfv').hidden) drawPf(); window.OTX?.fund?.(); }).catch(() => {});
 if (KEY) start(); else showSetup();
 }

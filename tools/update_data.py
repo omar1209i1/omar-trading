@@ -5,6 +5,7 @@ Writes:
   data/fund.json           per ticker: debt, cash + short-term investments, shares, last/previous close,
                            receivables, inventory, interest income, revenue (Sharia, zakat, purification, heatmap)
                            and the last dividends [[day, amount], ...] (dividend calendar)
+  data/q.json              latest fund (ETF) prices; `--quotes` refreshes only this file during market hours
 Also writes history for the index funds SPY, QQQ, DIA and GLD (benchmark and home-page fallback).
 Source: Yahoo Finance public chart and fundamentals endpoints.
 """
@@ -32,6 +33,26 @@ def get(url):
 def tickers():
     src = open(os.path.join(ROOT, "companies.js"), encoding="utf8").read()
     return list(dict.fromkeys(re.findall(r"\['([A-Z.]+)','", src)))
+
+
+def funds():
+    src = open(os.path.join(ROOT, "companies.js"), encoding="utf8").read()
+    return re.findall(r"\b([A-Z]{2,5}): \['", src[src.index("const FUNDS"):src.index("const CO")])
+
+
+def quotes():
+    q = {}
+    for t in funds():
+        try:
+            m = get(f"https://query1.finance.yahoo.com/v8/finance/chart/{t}?range=1d&interval=5m")["chart"]["result"][0]["meta"]
+            q[t] = [m["regularMarketPrice"], m.get("chartPreviousClose") or m.get("previousClose"), m.get("regularMarketTime")]
+        except Exception as e:
+            print("FAILED", t, e, file=sys.stderr)
+        time.sleep(0.2)
+    if len(q) < len(funds()) // 2:
+        sys.exit(f"only {len(q)} fund quotes, keeping old file")
+    json.dump({"updated": int(time.time()), "q": q}, open(os.path.join(ROOT, "data", "q.json"), "w"), separators=(",", ":"))
+    print("fund quotes", len(q))
 
 
 BENCH = {"SPY": "SPY", "QQQ": "QQQ", "DIA": "DIA", "GLD": "GLD"}
@@ -69,6 +90,8 @@ def fund(t):
 
 
 def main():
+    if "--quotes" in sys.argv:
+        return quotes()
     for name, t in BENCH.items():
         try:
             h, _ = hist(t)
@@ -88,6 +111,15 @@ def main():
             bad.append(t)
             print("FAILED", t, e, file=sys.stderr)
         time.sleep(0.4)
+    for t in funds():   # index funds: price history and dividends only (no balance sheet)
+        try:
+            h, divs = hist(t)
+            json.dump(h, open(os.path.join(ROOT, "data", "hist", t + ".json"), "w"), separators=(",", ":"))
+            fnd[t] = {"etf": 1, "close": h["c"][-1], "prev": h["c"][-2], "day": h["t"][-1], "divs": divs}
+        except Exception as e:
+            bad.append(t)
+            print("FAILED", t, e, file=sys.stderr)
+        time.sleep(0.4)
     if ok < 50:
         sys.exit(f"only {ok} tickers fetched, keeping old data")
     old = {}
@@ -99,6 +131,7 @@ def main():
             fnd[t] = old[t]
     json.dump({"updated": time.strftime("%Y-%m-%d", time.gmtime()), "f": fnd}, open(p, "w"), separators=(",", ":"))
     print(f"ok {ok}, failed {len(bad)}: {bad}")
+    quotes()
 
 
 if __name__ == "__main__":
