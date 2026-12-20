@@ -127,7 +127,7 @@ function markNew(key, list) {
 const isNew = x => fresh.has(x.id) && Date.now() - fresh.get(x.id) < 20 * 60e3;
 const newB = x => isNew(x) ? '<span class="newb">جديد</span>' : '';
 /* Arabic headlines: translated in small batches with the analyst key, cached on the device */
-const th = store.get('th', {}), thBusy = new Set();
+const th = store.get('th', {}), thBusy = new Set(), thTried = new Set();
 const thOn = () => !!X.clKey() && store.get('tha', true);
 const AD = s => s.replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
 const head = x => thOn() && th[x.id]
@@ -135,13 +135,15 @@ const head = x => thOn() && th[x.id]
   : `<a href="${esc(x.u)}" target="_blank" rel="noopener noreferrer" dir="ltr">${esc(x.h)}</a>`;
 async function trHeads(list, redraw) {
   if (!thOn()) return;
-  const need = list.filter(x => x.id && !th[x.id] && !thBusy.has(x.id)).slice(0, 30);
+  const need = list.filter(x => x.id && !th[x.id] && !thBusy.has(x.id) && !thTried.has(x.id)).slice(0, 30);
   if (!need.length) return;
-  need.forEach(x => thBusy.add(x.id));
+  need.forEach(x => { thBusy.add(x.id); thTried.add(x.id); });
   try {
     const out = await X.once('ترجم عناوين الأخبار المالية التالية إلى عربية واضحة ومختصرة. اكتب أسماء الشركات بالعربي إذا كان لها اسم عربي معروف، وأبقِ الرموز والأرقام كما هي. اكتب سطراً واحداً لكل عنوان بالصيغة "الرقم: الترجمة" وبنفس الترتيب، ولا تكتب أي شيء آخر.',
       need.map((x, i) => `${i + 1}: ${x.h}`).join('\n'), null, 'low', 3000);
-    for (const m of AD(out).matchAll(/^\s*(\d+)\s*[:：.\-–)]\s*(.+)$/gm)) { const x = need[+m[1] - 1]; if (x && m[2].trim()) th[x.id] = m[2].trim(); }
+    let got = 0;
+    for (const m of AD(out).replace(/\*\*/g, '').matchAll(/^\s*(\d+)\s*[:：.\-–)]\s*(.+)$/gm)) { const x = need[+m[1] - 1]; if (x && m[2].trim()) { th[x.id] = m[2].trim(); got++; } }
+    if (!got) return;
     const ks = Object.keys(th); for (const k of ks.slice(0, Math.max(0, ks.length - 400))) delete th[k];
     store.set('th', th); redraw();
   } catch {} finally { need.forEach(x => thBusy.delete(x.id)); }

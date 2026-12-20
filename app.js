@@ -304,7 +304,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 const VIEWS = {home: 'homev', co: 'app', nw: 'nwv', sec: 'secv', map: 'mapv', pf: 'pfv', pp: 'ppv', cal: 'calv', ai: 'aiv'};
 const HASH = {home: 'home', news: 'nw', sectors: 'sec', map: 'map', portfolio: 'pf', paper: 'pp', calendar: 'cal', analyst: 'ai'};
 function view(v) {
-  for (const [k, id] of Object.entries(VIEWS)) { $(id).hidden = k !== v; const t = $('v-' + k); t.setAttribute('aria-selected', k === v); if (k === v) { const c = t.parentElement, r = t.getBoundingClientRect(), cr = c.getBoundingClientRect(); if (r.left < cr.left) c.scrollLeft -= cr.left - r.left + 8; else if (r.right > cr.right) c.scrollLeft += r.right - cr.right + 8; } }
+  for (const [k, id] of Object.entries(VIEWS)) { if (!$(id) || !$('v-' + k)) continue; $(id).hidden = k !== v; const t = $('v-' + k); t.setAttribute('aria-selected', k === v); if (k === v) { const c = t.parentElement, r = t.getBoundingClientRect(), cr = c.getBoundingClientRect(); if (r.left < cr.left) c.scrollLeft -= cr.left - r.left + 8; else if (r.right > cr.right) c.scrollLeft += r.right - cr.right + 8; } }
 }
 function route() {
   const h = decodeURIComponent(location.hash.slice(1)), v = HASH[h];

@@ -14,7 +14,7 @@
 <link rel="icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;600;700&family=Hanken+Grotesk:wght@300;500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=202612201956">
 </head>
 <body>
 <header class="band"><div class="wrap">
@@ -314,11 +314,25 @@
   <div class="dbtn"><button class="ghost" id="shclose">إغلاق</button><a class="pri btnlink" id="shdl" download="omar-trading.png">تحميل</a><button class="pri" id="shshare" hidden>مشاركة</button></div>
 </dialog>
 
-<script src="companies.js"></script>
-<script src="app.js"></script>
-<script src="extra.js"></script>
-<script src="extra2.js"></script>
-<script src="extra3.js"></script>
-<script src="extra4.js"></script>
+<script>window.OTV = '202612201956';
+/* if the phone kept old files, fetch the new version once and reload */
+(function () {
+  const chk = () => fetch('version.json?t=' + Date.now(), {cache: 'no-store'}).then(r => r.json()).then(async d => {
+    if (!d.v || d.v === window.OTV || sessionStorage.getItem('otr') === d.v) return;
+    sessionStorage.setItem('otr', d.v);
+    try { await fetch('./', {cache: 'reload'}); await fetch('index.html', {cache: 'reload'}); } catch (e) {}
+    location.reload();
+  }).catch(() => {});
+  chk();
+  let last = Date.now();
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && Date.now() - last > 600e3) { last = Date.now(); chk(); } });
+})();
+</script>
+<script src="companies.js?v=202612201956"></script>
+<script src="app.js?v=202612201956"></script>
+<script src="extra.js?v=202612201956"></script>
+<script src="extra2.js?v=202612201956"></script>
+<script src="extra3.js?v=202612201956"></script>
+<script src="extra4.js?v=202612201956"></script>
 </body>
 </html>
