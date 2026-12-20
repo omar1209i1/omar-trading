@@ -104,8 +104,27 @@ const ago = t => {
 };
 const slim = (l, n) => (l || []).filter(x => x.headline).sort((a, b) => b.datetime - a.datetime).slice(0, n)
   .map(x => ({id: x.id, t: x.datetime, h: x.headline, s: (x.summary || '').slice(0, 400), src: x.source, u: x.url, img: x.image}));
+/* Finnhub's "general" feed mixes in world and political news: keep only what touches markets, companies or the economy */
+const MKT_RE = new RegExp('\\b(' + [
+  'stocks?', 'shares?', 'equit(y|ies)', 'markets?', 'wall street', 's&p', 'nasdaq', 'dow', 'russell', 'index(es)?', 'futures', 'trading', 'traders?', 'investors?', 'investing', 'investment',
+  'earnings', 'revenue', 'profits?', 'sales', 'guidance', 'forecasts?', 'outlook', 'quarter(ly)?', 'results', 'dividends?', 'buybacks?', 'valuation', 'ipo', 'listing',
+  'merger', 'acquisitions?', 'acquires?', 'acquired', 'buyout', 'takeover', 'stake',
+  'analysts?', 'upgrades?', 'downgrades?', 'price target', 'selloff', 'sell-off', 'slump', 'surges?', 'tumbles?', 'plunges?', 'soars?', 'jumps?', 'slides?',
+  'fed', 'federal reserve', 'powell', 'central bank', 'interest rates?', 'rate (cut|hike)s?', 'inflation', 'cpi', 'pce', 'payrolls', 'jobs report', 'jobless', 'unemployment', 'gdp', 'recession', 'econom(y|ic|ists?)',
+  'treasur(y|ies)', 'yields?', 'bonds?', 'dollar', 'currenc(y|ies)', 'oil', 'crude', 'opec', 'brent', 'natural gas', 'gold', 'bitcoin', 'crypto',
+  'tariffs?', 'trade (war|deal|talks)', 'export controls?', 'sanctions', 'chips?', 'semiconductors?', 'ai', 'antitrust', 'sec', 'ftc', 'bankruptcy', 'layoffs?', 'ceo', 'billion', 'banks?', 'lenders?', 'retailers?', 'automakers?', 'airlines?', 'drugmakers?',
+  'apple', 'microsoft', 'nvidia', 'amazon', 'alphabet', 'google', 'meta', 'tesla', 'broadcom', 'netflix', 'intel', 'amd', 'openai', 'boeing', 'walmart', 'jpmorgan', 'berkshire'
+].join('|') + ')\\b', 'i');
+/* war, crime and politics headlines are dropped unless they clearly move markets */
+const NOISE_RE = /\b(killed|kills|dead|deaths?|attacks?|strikes?|drones?|missiles?|militants?|troops|army|military|protests?|protesters|rally|elections?|vote|parliament|prime minister|police|arrested|court|shooting|explosion|earthquake|storm)\b/i;
+const STRONG_RE = /\b(stocks?|shares|markets?|wall street|oil|crude|earnings|fed|investors?|economy|tariffs?|prices)\b/i;
+const marketish = x => MKT_RE.test(x.headline + ' ' + (x.summary || '').slice(0, 300)) && (!NOISE_RE.test(x.headline) || STRONG_RE.test(x.headline));
 async function loadNews(mode, force = new Set()) {
-  if (mode === 'mkt') return OT.cached('nw_mkt', async () => slim(await OT.fh('/news', {category: 'general'}), 30), force.has('mkt') ? 1 : 180e3);
+  if (mode === 'mkt') return OT.cached('nw_mkt', async () => {
+    const [g, m] = await Promise.all([OT.fh('/news', {category: 'general'}), OT.fh('/news', {category: 'merger'}).catch(() => [])]);
+    const seen = new Set();
+    return slim([...(g || []).filter(marketish), ...(m || [])].filter(x => x.headline && !seen.has(x.headline) && seen.add(x.headline)), 30);
+  }, force.has('mkt') ? 1 : 180e3);
   const syms = [...X.mine()].slice(0, 12), t0 = X.today(), all = [];
   const ymd = d => new Date(d * X.DAY).toISOString().slice(0, 10);
   for (const s of syms) {
