@@ -66,7 +66,7 @@ function tileColor(dp) {
 }
 function drawMap() {
   const box = $('hm'), W = box.clientWidth; if (!W) return;
-  const H = Math.round(W < 640 ? W * 1.6 : W * .62); box.style.height = H + 'px';
+  const H = Math.round(W < 640 ? W * 2 : W * .62); box.style.height = H + 'px';
   const secs = Object.keys(SECTORS).filter(s => mapSec === 'all' || s === mapSec);
   const groups = secs.map(s => { const it = SECTORS[s].map(([t]) => mapItem(t)).filter(Boolean).sort((a, b) => b.v - a.v); return {s, it, v: it.reduce((a, b) => a + b.v, 0)}; }).filter(g => g.v).sort((a, b) => b.v - a.v);
   const flip = r => ({...r, x: W - r.x - r.w});
@@ -74,13 +74,14 @@ function drawMap() {
   for (const g of mapSec === 'all' ? squarify(groups, 0, 0, W, H).map(flip) : [{...groups[0], x: 0, y: 0, w: W, h: H}]) {
     if (!g || !g.it) continue;
     const head = mapSec === 'all' && g.h > 44 && g.w > 70 ? 17 : 0;
-    if (head) html += `<div class="hsec" style="left:${g.x}px;top:${g.y}px;width:${g.w}px">${esc(g.s)}</div>`;
+    if (head) html += `<button class="hsec" data-m="${esc(g.s)}" style="left:${g.x}px;top:${g.y}px;width:${g.w}px">${esc(g.s)}</button>`;
     for (const r of squarify(g.it, 0, 0, g.w - 2, g.h - 2 - head)) {
-      const x = g.x + 1 + (g.w - 2 - r.x - r.w), y = g.y + 1 + head + r.y, big = r.w > 42 && r.h > 26, name = r.w > 86 && r.h > 50;
-      html += `<button class="ht" data-s="${esc(r.t)}" style="left:${x.toFixed(1)}px;top:${y.toFixed(1)}px;width:${Math.max(r.w - 1, 0).toFixed(1)}px;height:${Math.max(r.h - 1, 0).toFixed(1)}px;background:${tileColor(r.dp)}" title="${esc(OT.arName(r.t, r.t))} · $${f2(r.p)} · ${sign(r.dp)}">${big ? `<b class="n">${esc(r.t)}</b><span class="n">${sign(r.dp)}</span>` : ''}${name ? `<small>${esc(OT.arName(r.t, r.t))}</small>` : ''}</button>`;
+      const x = g.x + 1 + (g.w - 2 - r.x - r.w), y = g.y + 1 + head + r.y, big = r.w > Math.max(42, r.t.length * 9 + 6) && r.h > 26, name = r.w > 86 && r.h > 50, tiny = !big && r.w > r.t.length * 6 + 5 && r.h > 12;
+      html += `<button class="ht" data-s="${esc(r.t)}" style="left:${x.toFixed(1)}px;top:${y.toFixed(1)}px;width:${Math.max(r.w - 1, 0).toFixed(1)}px;height:${Math.max(r.h - 1, 0).toFixed(1)}px;background:${tileColor(r.dp)}" title="${esc(OT.arName(r.t, r.t))} · $${f2(r.p)} · ${sign(r.dp)}">${big ? `<b class="n">${esc(r.t)}</b><span class="n">${sign(r.dp)}</span>` : tiny ? `<i class="n">${esc(r.t)}</i>` : ''}${name ? `<small>${esc(OT.arName(r.t, r.t))}</small>` : ''}</button>`;
     }
   }
   box.innerHTML = html;
+  if (tipS && !$('hmtip').hidden) box.querySelector(`.ht[data-s="${CSS.escape(tipS)}"]`)?.classList.add('sel');
   const n = Object.keys(CO).filter(t => OT.quotes[t]).length;
   $('mapnote').textContent = OT.FUND ? `الألوان من آخر يوم تداول (${dstrY(OT.FUND.f.AAPL?.day || today())})، وتتحدث لحظياً للشركات اللي وصلت أسعارها (${n} من ${Object.keys(CO).length}).` : '';
 }
@@ -101,7 +102,26 @@ OTX.map = async function () {
   if (my === mapRun) drawMap();
 };
 $('mapf').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; mapSec = b.dataset.m; $('mapf').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); OTX.map(); });
-$('hm').addEventListener('click', e => { const b = e.target.closest('.ht'); if (b) location.hash = b.dataset.s; });
+/* tap a tile: show its name and numbers (tap again or the button to open the company); tap a sector title to zoom in */
+let tipS = null;
+function showTip(t) {
+  const it = mapItem(t); if (!it) return;
+  tipS = t;
+  $('hmtip').innerHTML = `<div><b>${esc(OT.arName(t, t))}</b> <small class="n">${esc(t)}</small><br><span class="n">$${f2(it.p)}</span> <b class="n ${it.dp >= 0 ? 'up' : 'dn'}">${sign(it.dp)}</b> <small>· ${esc(CO[t]?.sec || '')}</small></div><button class="pri sm" data-go>افتح الشركة</button><button class="ghost sm" data-x aria-label="إغلاق">✕</button>`;
+  $('hmtip').hidden = false;
+  $('hm').querySelectorAll('.ht.sel').forEach(x => x.classList.remove('sel'));
+  $('hm').querySelector(`.ht[data-s="${CSS.escape(t)}"]`)?.classList.add('sel');
+}
+$('hm').addEventListener('click', e => {
+  const sec = e.target.closest('.hsec');
+  if (sec) { $('mapf').querySelector(`[data-m="${CSS.escape(sec.dataset.m)}"]`)?.click(); return; }
+  const b = e.target.closest('.ht'); if (!b) return;
+  if (tipS === b.dataset.s && !$('hmtip').hidden) location.hash = b.dataset.s; else showTip(b.dataset.s);
+});
+$('hmtip').addEventListener('click', e => {
+  if (e.target.closest('[data-go]')) location.hash = tipS;
+  else if (e.target.closest('[data-x]')) { $('hmtip').hidden = true; tipS = null; $('hm').querySelectorAll('.ht.sel').forEach(x => x.classList.remove('sel')); }
+});
 let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (!$('mapv').hidden) drawMap(); }, 200); });
 
 /* ================= dividends (projection from history) ================= */
