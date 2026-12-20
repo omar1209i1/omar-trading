@@ -196,7 +196,9 @@ $('tha').addEventListener('change', e => { store.set('tha', e.target.checked); d
 let lastLive = 0, rr = 0;
 function liveLabel() {
   $('nwlive').hidden = nwMode === 'whale' || !lastLive && !nwItems.length;
-  $('nwlive').textContent = 'مباشر · تتحدث كل دقيقة' + (lastLive ? ' · آخر تحديث ' + new Date(lastLive).toLocaleTimeString('en-GB', {hour: '2-digit', minute: '2-digit'}) : '');
+  const hm = lastLive ? new Date(lastLive).toLocaleTimeString('en-GB', {hour: '2-digit', minute: '2-digit'}) : '';
+  $('nwlive').textContent = 'مباشر · تتحدث تلقائياً' + (hm ? ' · آخر تحديث ' + hm : '');
+  $('hupd').textContent = hm ? 'آخر تحديث ' + hm : '';
 }
 let homeRun = 0;
 async function homeNews(el) {
@@ -237,6 +239,30 @@ async function liveTick() {
 }
 setInterval(liveTick, 60e3);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') liveTick(); });
+/* every 10 minutes, from any page: refresh market news and all of the user's stocks, and count what's new on the news tab */
+let lastFull = 0, fullBusy = false;
+const unseen = new Set();
+function tabBadge() { $('v-nw').innerHTML = 'الأخبار' + (unseen.size ? ` <span class="tabn">${unseen.size > 9 ? '9+' : unseen.size}</span>` : ''); }
+function setRf(busy) { for (const id of ['hrf', 'nwrf']) { $(id).disabled = busy; $(id).textContent = busy ? 'جارٍ التحديث…' : '↻ تحديث الآن'; } }
+async function fullRefresh(force = true) {
+  if (fullBusy || !$('setup').hidden) return;
+  fullBusy = true; lastFull = Date.now(); setRf(true);
+  try {
+    const f = new Set(force ? ['mkt', ...[...X.mine()].slice(0, 12)] : []);
+    const mk = await loadNews('mkt', f).catch(() => []), mn = await loadNews('mine', f).catch(() => []);
+    const k = known.all ||= new Set(), first = !k.size;
+    for (const x of [...mn, ...mk]) if (!k.has(x.id)) { k.add(x.id); if (!first) { fresh.set(x.id, Date.now()); if ($('nwv').hidden) unseen.add(x.id); } }
+    tabBadge();
+    if (!$('nwv').hidden && nwMode !== 'whale') { nwItems = markNew(nwMode, nwMode === 'mkt' ? mk : mn); drawNews(); }
+    if (!$('homev').hidden) await homeNews($('hnews'));
+    lastLive = Date.now(); liveLabel();
+  } finally { fullBusy = false; setRf(false); }
+}
+setTimeout(() => fullRefresh(false), 20e3);   // learn what's already there, without counting it as new
+setInterval(() => { if (document.visibilityState === 'visible') fullRefresh(); }, 600e3);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && lastFull && Date.now() - lastFull > 600e3) fullRefresh(); });
+$('hrf').addEventListener('click', () => fullRefresh());
+$('nwrf').addEventListener('click', () => fullRefresh());
 $('nwl').addEventListener('click', async e => {
   const c = e.target.closest('[data-s]'); if (c) { location.hash = c.dataset.s; return; }
   const b = e.target.closest('[data-tr]'); if (!b) return;
@@ -309,7 +335,7 @@ document.addEventListener('click', async e => {
   } catch (er) { out.innerHTML = `<p class="err">${X.aiErr(er)}</p>`; }
   b.disabled = false;
 });
-X.nw = () => showNews();
+X.nw = () => { unseen.clear(); tabBadge(); showNews(); };
 X.brief = brief;
 X.pfStats = pfStats;
 

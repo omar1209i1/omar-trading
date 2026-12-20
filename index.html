@@ -14,7 +14,7 @@
 <link rel="icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;600;700&family=Hanken+Grotesk:wght@300;500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=202612202030">
+<link rel="stylesheet" href="style.css?v=202612202051">
 </head>
 <body>
 <header class="band"><div class="wrap">
@@ -59,7 +59,7 @@
   <div class="brief card2" id="hbrief"></div>
   <div class="idx" id="hidx"></div>
   <div class="card2 hnews">
-    <div class="anhd"><h3>آخر الأخبار <span class="onair">مباشر</span></h3><a class="lnk2" href="#news">كل الأخبار ←</a></div>
+    <div class="anhd"><h3>آخر الأخبار <span class="onair">مباشر</span></h3><div class="nwr"><small class="sub" id="hupd"></small><button class="ghost sm" id="hrf">↻ تحديث الآن</button><a class="lnk2" href="#news">كل الأخبار ←</a></div></div>
     <ul class="nwl" id="hnews"><li class="sub">جارٍ التحميل…</li></ul>
   </div>
   <div class="short" id="hshort">
@@ -75,7 +75,7 @@
   <div class="seg" id="nwmode" role="group" aria-label="نوع الأخبار">
     <button data-n="mine" aria-pressed="true">أخبار أسهمي</button><button data-n="mkt" aria-pressed="false">أخبار السوق</button><button data-n="whale" aria-pressed="false">🐋 رادار الحيتان</button>
   </div>
-  <div class="nwbar"><button class="pri" id="nwsum">لخّص لي الأخبار بالعربي</button><label class="hal" id="thaw" hidden><input type="checkbox" id="tha"> العناوين بالعربي</label><small class="sub" id="nwnote"></small><small class="onair" id="nwlive" hidden>مباشر</small></div>
+  <div class="nwbar"><button class="ghost" id="nwrf">↻ تحديث الآن</button><button class="pri" id="nwsum">لخّص لي الأخبار بالعربي</button><label class="hal" id="thaw" hidden><input type="checkbox" id="tha"> العناوين بالعربي</label><small class="sub" id="nwnote"></small><small class="onair" id="nwlive" hidden>مباشر</small></div>
   <div id="nwai"></div>
   <ul class="nwl" id="nwl"><li class="sub">جارٍ التحميل…</li></ul>
 </div></section>
@@ -314,7 +314,7 @@
   <div class="dbtn"><button class="ghost" id="shclose">إغلاق</button><a class="pri btnlink" id="shdl" download="omar-trading.png">تحميل</a><button class="pri" id="shshare" hidden>مشاركة</button></div>
 </dialog>
 
-<script>window.OTV = '202612202030';
+<script>window.OTV = '202612202051';
 /* if the phone kept old files, fetch the new version once and reload */
 (function () {
   const chk = () => fetch('version.json?t=' + Date.now(), {cache: 'no-store'}).then(r => r.json()).then(async d => {
@@ -328,11 +328,11 @@
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && Date.now() - last > 600e3) { last = Date.now(); chk(); } });
 })();
 </script>
-<script src="companies.js?v=202612202030"></script>
-<script src="app.js?v=202612202030"></script>
-<script src="extra.js?v=202612202030"></script>
-<script src="extra2.js?v=202612202030"></script>
-<script src="extra3.js?v=202612202030"></script>
-<script src="extra4.js?v=202612202030"></script>
+<script src="companies.js?v=202612202051"></script>
+<script src="app.js?v=202612202051"></script>
+<script src="extra.js?v=202612202051"></script>
+<script src="extra2.js?v=202612202051"></script>
+<script src="extra3.js?v=202612202051"></script>
+<script src="extra4.js?v=202612202051"></script>
 </body>
 </html>

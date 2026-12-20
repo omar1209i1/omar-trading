@@ -290,3 +290,6 @@ a.ix:hover{border-color:var(--sky)}
 .ix .n{direction:ltr;text-align:right}
 .ix.off{opacity:.5}
 .nwbar .hal{margin:0;font-size:14px}
+.nwr{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.nwr .sub{margin:0;font-size:12px}
+.tabn{display:inline-block;min-width:18px;padding:0 5px;border-radius:9px;background:var(--pink);color:var(--bg);font-size:11px;font-weight:700;line-height:18px;text-align:center;margin-inline-start:4px}
