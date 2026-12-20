@@ -2,7 +2,9 @@
 
 Writes:
   data/hist/<TICKER>.json  5 years of daily closes: {"t": [days since 1970-01-01], "c": [close]}
-  data/fund.json           per ticker: total debt, cash + short-term investments, shares (for the Sharia screen)
+  data/fund.json           per ticker: debt, cash + short-term investments, shares, last/previous close,
+                           receivables, inventory, interest income, revenue (Sharia, zakat, purification, heatmap)
+                           and the last dividends [[day, amount], ...] (dividend calendar)
 Source: Yahoo Finance public chart and fundamentals endpoints.
 """
 import json, os, re, sys, time, urllib.request
@@ -10,7 +12,9 @@ import json, os, re, sys, time, urllib.request
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 UA = {"User-Agent": "Mozilla/5.0"}
 TY = ("annualTotalDebt,quarterlyTotalDebt,annualCashCashEquivalentsAndShortTermInvestments,"
-      "quarterlyCashCashEquivalentsAndShortTermInvestments,annualOrdinarySharesNumber,quarterlyOrdinarySharesNumber")
+      "quarterlyCashCashEquivalentsAndShortTermInvestments,annualOrdinarySharesNumber,quarterlyOrdinarySharesNumber,"
+      "annualAccountsReceivable,quarterlyAccountsReceivable,annualInventory,quarterlyInventory,"
+      "annualInterestIncome,annualOperatingRevenue")
 
 
 def get(url):
@@ -30,10 +34,11 @@ def tickers():
 
 
 def hist(t):
-    y = get(f"https://query1.finance.yahoo.com/v8/finance/chart/{t.replace('.', '-')}?range=5y&interval=1d")["chart"]["result"][0]
+    y = get(f"https://query1.finance.yahoo.com/v8/finance/chart/{t.replace('.', '-')}?range=5y&interval=1d&events=div")["chart"]["result"][0]
     ts, cl = y["timestamp"], y["indicators"]["quote"][0]["close"]
     pts = [(a // 86400, round(c, 2)) for a, c in zip(ts, cl) if c is not None]
-    return {"t": [p[0] for p in pts], "c": [p[1] for p in pts]}
+    divs = sorted((d["date"] // 86400, round(d["amount"], 4)) for d in (y.get("events") or {}).get("dividends", {}).values())
+    return {"t": [p[0] for p in pts], "c": [p[1] for p in pts]}, [list(d) for d in divs[-8:]]
 
 
 def latest(series):
@@ -49,18 +54,20 @@ def fund(t):
     sh = pick("OrdinarySharesNumber")
     if t == "BRK.B" and sh and sh < 1e8:
         sh *= 1500  # class A count -> B equivalents
-    return {"debt": pick("TotalDebt"), "cash": pick("CashCashEquivalentsAndShortTermInvestments"), "shares": sh}
+    return {"debt": pick("TotalDebt"), "cash": pick("CashCashEquivalentsAndShortTermInvestments"), "shares": sh,
+            "rec": pick("AccountsReceivable"), "inv": pick("Inventory"),
+            "intr": latest(o.get("annualInterestIncome")), "rev": latest(o.get("annualOperatingRevenue"))}
 
 
 def main():
     fnd, ok, bad = {}, 0, []
     for t in tickers():
         try:
-            h = hist(t)
+            h, divs = hist(t)
             with open(os.path.join(ROOT, "data", "hist", t + ".json"), "w") as f:
                 json.dump(h, f, separators=(",", ":"))
             fnd[t] = fund(t)
-            fnd[t]["close"] = h["c"][-1]
+            fnd[t].update(close=h["c"][-1], prev=h["c"][-2], day=h["t"][-1], divs=divs)
             ok += 1
         except Exception as e:
             bad.append(t)

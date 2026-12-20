@@ -46,7 +46,7 @@ const arName = (s, name) => CO[s]?.n || name || s;
 
 /* ---------- setup ---------- */
 function showSetup(msg) {
-  $('setup').hidden = false; $('app').hidden = true; $('secv').hidden = true; $('pfv').hidden = true;
+  $('setup').hidden = false; for (const id of Object.values(VIEWS)) $(id).hidden = true;
   $('kerr').hidden = !msg; $('kerr').textContent = msg || '';
 }
 $('kf').addEventListener('submit', async e => {
@@ -274,11 +274,13 @@ async function show(sym) {
       cached('n_' + sym, () => fh('/company-news', {symbol: sym, from: ymd(from), to: ymd(to)}), 1800e3),
     ]);
     if (my !== curLoad) return;
+    OT.metric = m.value?.metric || {}; OT.coName = arName(sym, p.name);
     kpis(m.value?.metric || {}, q);
     analyse(m.value?.metric || {}, q, f.value, arName(sym, p.name));
     $('revh').textContent = 'إيرادات وأرباح ' + arName(sym, p.name);
     if (f.status === 'fulfilled') fin(f.value); else $('bars').innerHTML = '<p class="sub">تعذر تحميل القوائم المالية.</p>';
     news(n.value);
+    window.OTX?.co?.(sym);
   } catch (e) {
     if (e.code === 401 || e.code === 403) return showSetup('المفتاح لم يعد يعمل. أدخله مرة ثانية.');
     $('nm').textContent = e.code === 429 ? 'طلبات كثيرة، انتظر دقيقة' : 'تعذر التحميل، تحقق من الإنترنت';
@@ -299,17 +301,20 @@ addEventListener('hashchange', () => { $('res').hidden = true; $('q').value = ''
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && cur && KEY) { pollWatch(); if (!ws || ws.readyState > 1) openWS(cur); } });
 
 /* ---------- views & sectors ---------- */
+const VIEWS = {co: 'app', sec: 'secv', map: 'mapv', pf: 'pfv', pp: 'ppv', cal: 'calv', ai: 'aiv'};
+const HASH = {sectors: 'sec', map: 'map', portfolio: 'pf', paper: 'pp', calendar: 'cal', analyst: 'ai'};
 function view(v) {
-  $('app').hidden = v !== 'co'; $('secv').hidden = v !== 'sec'; $('pfv').hidden = v !== 'pf';
-  $('v-co').setAttribute('aria-selected', v === 'co'); $('v-sec').setAttribute('aria-selected', v === 'sec'); $('v-pf').setAttribute('aria-selected', v === 'pf');
+  for (const [k, id] of Object.entries(VIEWS)) { $(id).hidden = k !== v; const t = $('v-' + k); t.setAttribute('aria-selected', k === v); if (k === v) { const c = t.parentElement, r = t.getBoundingClientRect(), cr = c.getBoundingClientRect(); if (r.left < cr.left) c.scrollLeft -= cr.left - r.left + 8; else if (r.right > cr.right) c.scrollLeft += r.right - cr.right + 8; } }
 }
 function route() {
-  const h = decodeURIComponent(location.hash.slice(1));
-  if (h === 'sectors') { view('sec'); drawSectors(); } else if (h === 'portfolio') { view('pf'); drawPf(); pollPort(); } else show(h);
+  const h = decodeURIComponent(location.hash.slice(1)), v = HASH[h];
+  if (v === 'sec') { view('sec'); drawSectors(); } else if (v === 'pf') { view('pf'); drawPf(); pollPort(); }
+  else if (v) { view(v); window.OTX?.[v]?.(); } else show(h);
 }
-$('v-co').addEventListener('click', () => { location.hash = cur || watch[0] || 'AAPL'; });
-$('v-sec').addEventListener('click', () => { location.hash = 'sectors'; });
-$('v-pf').addEventListener('click', () => { location.hash = 'portfolio'; });
+document.querySelector('.views').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return; const v = b.id.slice(2);
+  location.hash = v === 'co' ? (cur || watch[0] || 'AAPL') : Object.keys(HASH).find(h => HASH[h] === v);
+});
 const secNames = Object.keys(SECTORS);
 let sec = store.get('sec', secNames[0]), order = 'def', secLoad = 0;
 if (!SECTORS[sec]) sec = secNames[0];
@@ -393,7 +398,6 @@ function analyse(m, q, f, name) {
 }
 
 /* ---------- sharia screen (estimate) ---------- */
-fetch('data/fund.json').then(r => r.ok ? r.json() : null).then(d => { FUND = d; if (!FUND) return; if (!$('secv').hidden) drawList(); if (cur && !$('app').hidden) shariaUI(cur, quotes[cur]?.c); if (!$('pfv').hidden) drawPf(); }).catch(() => {});
 function sharia(t, price) {
   const a = ACT[t], f = FUND?.f?.[t];
   if (a && a[0] === 'x') return {st: 'no', lab: 'غير متوافق', why: [a[1]]};
@@ -451,6 +455,7 @@ function drawPf() {
   const ent = Object.entries(bySec).sort((a, b) => b[1] - a[1]);
   let a0 = 0;
   $('pie').innerHTML = tot ? (ent.length === 1 ? `<circle cx="100" cy="100" r="70" fill="none" stroke="${PAL[0]}" stroke-width="40"/>` : ent.map(([sc, v], i) => { const a1 = a0 + v / tot * 2 * Math.PI, d = arc(100, 100, 70, a0, a1 - .01); a0 = a1; return `<path d="${d}" fill="none" stroke="${PAL[i % PAL.length]}" stroke-width="40"/>`; }).join('')) + `<text x="100" y="96" text-anchor="middle" fill="var(--ink)" font-size="22" font-family="Hanken Grotesk">${ent.length}</text><text x="100" y="118" text-anchor="middle" fill="var(--mute)" font-size="12">قطاع</text>` : '<circle cx="100" cy="100" r="70" fill="none" stroke="var(--line)" stroke-width="40"/>';
+  window.OTX?.pf?.();
   $('pleg').innerHTML = ent.map(([sc, v], i) => `<li><i style="background:${PAL[i % PAL.length]}"></i><span>${esc(sc)}</span><span class="n">${(v / tot * 100).toFixed(1)}%</span></li>`).join('');
 }
 function resetForm() { editIdx = -1; $('pform').reset(); $('pfh').textContent = 'إضافة سهم'; $('padd').textContent = 'إضافة'; $('pcancel').hidden = true; $('ps').disabled = false; $('perr').hidden = true; }
@@ -485,5 +490,13 @@ $('bkload').addEventListener('click', () => {
   } catch { $('bkmsg').textContent = 'النص غير صحيح. الصق النسخة كما هي.'; }
 });
 
+/* ---------- shared helpers for extra.js ---------- */
+const OT = window.OT = {
+  $, esc, f2, sign, fq, store, fh, cached,
+  room() { const now = Date.now(); while (calls.length && now - calls[0] > 60e3) calls.shift(); return 50 - calls.length; }, arName, sharia, badge, loadHist, arc, PAL, closedNote, nextOpen,
+  quotes, metric: {}, coName: '',
+  get cur() { return cur; }, get port() { return port; }, get FUND() { return FUND; }, get mktOpen() { return mktOpen; }, get watch() { return watch; },
+};
+fetch('data/fund.json').then(r => r.ok ? r.json() : null).then(d => { FUND = d; if (!FUND) return; if (!$('secv').hidden) drawList(); if (cur && !$('app').hidden) shariaUI(cur, quotes[cur]?.c); if (!$('pfv').hidden) drawPf(); window.OTX?.fund?.(); }).catch(() => {});
 if (KEY) start(); else showSetup();
 }
