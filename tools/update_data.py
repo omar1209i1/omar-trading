@@ -5,7 +5,7 @@ Writes:
   data/fund.json           per ticker: debt, cash + short-term investments, shares, last/previous close,
                            receivables, inventory, interest income, revenue (Sharia, zakat, purification, heatmap)
                            and the last dividends [[day, amount], ...] (dividend calendar)
-Also writes history for the benchmark SPY (S&P 500).
+Also writes history for the index funds SPY, QQQ, DIA and GLD (benchmark and home-page fallback).
 Source: Yahoo Finance public chart and fundamentals endpoints.
 """
 import json, os, re, sys, time, urllib.parse, urllib.request
@@ -34,7 +34,7 @@ def tickers():
     return list(dict.fromkeys(re.findall(r"\['([A-Z.]+)','", src)))
 
 
-BENCH = {"SPY": "SPY"}
+BENCH = {"SPY": "SPY", "QQQ": "QQQ", "DIA": "DIA", "GLD": "GLD"}
 
 
 def ysym(t):

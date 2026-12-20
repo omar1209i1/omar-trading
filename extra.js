@@ -255,7 +255,7 @@ $('ppreset').addEventListener('click', e => {
 let calMode = 'earn', calScope = 'mine';
 seg('calmode', 'c', v => { calMode = v; OTX.cal(); });
 seg('calscope', 's', v => { calScope = v; OTX.cal(); });
-const mine = () => new Set([...OT.watch, ...OT.port.map(h => h.s), OT.cur].filter(Boolean));
+const mine = () => new Set([...OT.port.map(h => h.s), OT.cur, ...OT.watch].filter(Boolean));
 const HOUR = {bmo: 'قبل الافتتاح', amc: 'بعد الإغلاق', dmh: 'خلال التداول'};
 function group(items, day, row) {
   const by = {}; for (const it of items) (by[day(it)] ||= []).push(it);

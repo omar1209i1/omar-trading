@@ -105,12 +105,12 @@ const ago = t => {
 const slim = (l, n) => (l || []).filter(x => x.headline).sort((a, b) => b.datetime - a.datetime).slice(0, n)
   .map(x => ({id: x.id, t: x.datetime, h: x.headline, s: (x.summary || '').slice(0, 400), src: x.source, u: x.url, img: x.image}));
 async function loadNews(mode, force = new Set()) {
-  if (mode === 'mkt') return OT.cached('nw_mkt', async () => slim(await OT.fh('/news', {category: 'general'}), 30), force.has('mkt') ? 1 : 900e3);
+  if (mode === 'mkt') return OT.cached('nw_mkt', async () => slim(await OT.fh('/news', {category: 'general'}), 30), force.has('mkt') ? 1 : 180e3);
   const syms = [...X.mine()].slice(0, 12), t0 = X.today(), all = [];
   const ymd = d => new Date(d * X.DAY).toISOString().slice(0, 10);
   for (const s of syms) {
     try {
-      const l = await OT.cached('nw_' + s, async () => slim(await OT.fh('/company-news', {symbol: s, from: ymd(t0 - 4), to: ymd(t0)}), 6), force.has(s) ? 1 : 1800e3);
+      const l = await OT.cached('nw_' + s, async () => slim(await OT.fh('/company-news', {symbol: s, from: ymd(t0 - 4), to: ymd(t0 + 1)}), 6), force.has(s) ? 1 : 600e3);
       all.push(...l.map(x => ({...x, sym: s})));
     } catch (e) { if (e.code === 429) break; }
   }
@@ -183,7 +183,7 @@ let homeRun = 0;
 async function homeNews(el) {
   const my = ++homeRun;
   const draw = (l, mark) => {
-    const seen = new Set(); l = l.filter(x => !seen.has(x.h) && seen.add(x.h)).sort((a, b) => b.t - a.t).slice(0, 8);
+    const seen = new Set(); l = l.filter(x => !seen.has(x.h) && seen.add(x.h)).sort((a, b) => b.t - a.t).slice(0, 10);
     if (mark) markNew('home', l);
     el.innerHTML = l.map(x => `<li><div>${newB(x)}${head(x)}
     <p class="nwm">${x.sym ? `<button class="chip" data-s="${esc(x.sym)}">${esc(OT.arName(x.sym, x.sym))}</button>` : '<span class="chip">السوق</span>'}<span dir="ltr">${esc(x.src)}</span><span>${ago(x.t)}</span></p></div></li>`).join('') || '<li class="sub">ما وصلت أخبار. تأكد من الاتصال وحاول بعد شوي.</li>';
@@ -195,7 +195,10 @@ async function homeNews(el) {
   if (mk.length && !known.home) draw(mk, false);
   try { mn = await loadNews('mine'); } catch {}
   if (my !== homeRun) return;
-  const l = draw([...mn, ...mk], true);
+  /* always show the user's own stocks: their 5 newest items plus the 5 newest market items */
+  const pick = [], order = [...X.mine()];   // holdings come first in mine()
+  for (const sym of order) { const x = mn.find(y => y.sym === sym); if (x) pick.push(x); if (pick.length >= 5) break; }
+  const l = draw([...pick, ...mk.slice(0, 10 - pick.length)], true);
   trHeads(l, () => { if (!$('homev').hidden) draw(l, false); });
 }
 X.homeNews = homeNews;
