@@ -213,3 +213,4 @@ textarea{width:100%;font:14px monospace;background:var(--bg2);color:var(--ink);b
 #aisetup{margin:10px 0 16px;max-width:640px}
 @media (prefers-reduced-motion:reduce){.think{animation:none}}
 
+[hidden]{display:none!important}
