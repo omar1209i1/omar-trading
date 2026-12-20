@@ -35,7 +35,6 @@
     <button id="v-co" role="tab" aria-selected="false">الشركة</button>
     <button id="v-nw" role="tab" aria-selected="false">الأخبار</button>
     <button id="v-sec" role="tab" aria-selected="false">القطاعات</button>
-    <button id="v-sa" role="tab" aria-selected="false">السوق السعودي</button>
     <button id="v-map" role="tab" aria-selected="false">الخريطة</button>
     <button id="v-pf" role="tab" aria-selected="false">محفظتي</button>
     <button id="v-pp" role="tab" aria-selected="false">تداول تجريبي</button>
@@ -60,11 +59,11 @@
   <div class="brief card2" id="hbrief"></div>
   <div class="idx" id="hidx"></div>
   <div class="card2 hnews">
-    <div class="anhd"><h3>آخر الأخبار <span class="live">مباشر</span></h3><a class="lnk2" href="#news">كل الأخبار ←</a></div>
+    <div class="anhd"><h3>آخر الأخبار <span class="onair">مباشر</span></h3><a class="lnk2" href="#news">كل الأخبار ←</a></div>
     <ul class="nwl" id="hnews"><li class="sub">جارٍ التحميل…</li></ul>
   </div>
   <div class="short" id="hshort">
-    <a href="#portfolio"><span>💼</span>محفظتي</a><a href="#map"><span>🗺️</span>خريطة السوق</a><a href="#saudi"><span>🇸🇦</span>السوق السعودي</a>
+    <a href="#portfolio"><span>💼</span>محفظتي</a><a href="#map"><span>🗺️</span>خريطة السوق</a><a href="#news"><span>📰</span>الأخبار</a>
     <a href="#analyst"><span>🤖</span>المحلل الذكي</a><a href="#calendar"><span>📅</span>التقويم</a><a href="#paper"><span>🎮</span>تداول تجريبي</a>
   </div>
 </div></section>
@@ -72,12 +71,11 @@
 
 <main id="nwv" hidden>
 <section class="band"><div class="wrap">
-  <div class="brief card2" id="brief"></div>
   <h2>الأخبار</h2>
   <div class="seg" id="nwmode" role="group" aria-label="نوع الأخبار">
     <button data-n="mine" aria-pressed="true">أخبار أسهمي</button><button data-n="mkt" aria-pressed="false">أخبار السوق</button><button data-n="whale" aria-pressed="false">🐋 رادار الحيتان</button>
   </div>
-  <div class="nwbar"><button class="pri" id="nwsum">لخّص لي الأخبار بالعربي</button><small class="sub" id="nwnote"></small><small class="live" id="nwlive" hidden>مباشر</small></div>
+  <div class="nwbar"><button class="pri" id="nwsum">لخّص لي الأخبار بالعربي</button><label class="hal" id="thaw" hidden><input type="checkbox" id="tha"> العناوين بالعربي</label><small class="sub" id="nwnote"></small><small class="onair" id="nwlive" hidden>مباشر</small></div>
   <div id="nwai"></div>
   <ul class="nwl" id="nwl"><li class="sub">جارٍ التحميل…</li></ul>
 </div></section>
@@ -91,20 +89,6 @@
   <label class="hal"><input type="checkbox" id="halal"> اعرض المتوافقة مع الشريعة فقط (تقديري)</label>
   <div class="sort"><span>ترتيب:</span><button class="ghost" data-o="def" aria-pressed="true">الافتراضي</button><button class="ghost" data-o="up" aria-pressed="false">الأكثر ارتفاعاً</button><button class="ghost" data-o="dn" aria-pressed="false">الأكثر انخفاضاً</button></div>
   <div class="list" id="list"></div>
-</div></section>
-</main>
-
-<main id="sav" hidden>
-<section class="band"><div class="wrap">
-  <h2>السوق السعودي</h2>
-  <div class="tasi" id="tasi"></div>
-  <div id="sadet" hidden></div>
-  <div id="salst">
-    <div class="chips scroll" id="sachips"></div>
-    <div class="sort" id="sasort"><span>ترتيب:</span><button class="ghost" data-o="def" aria-pressed="true">الافتراضي</button><button class="ghost" data-o="up" aria-pressed="false">الأكثر ارتفاعاً</button><button class="ghost" data-o="dn" aria-pressed="false">الأكثر انخفاضاً</button></div>
-    <div class="list" id="salist"></div>
-  </div>
-  <p class="sub" id="sanote"></p>
 </div></section>
 </main>
 

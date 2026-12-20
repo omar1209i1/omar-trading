@@ -8,7 +8,7 @@ const dayKey = () => new Date().toLocaleDateString('en-CA');
 
 /* ================= user name ================= */
 $('uname').value = name();
-$('uname').addEventListener('input', e => { store.set('uname', e.target.value.trim().slice(0, 30)); if (!$('nwv').hidden) brief($('brief')); });
+$('uname').addEventListener('input', e => { store.set('uname', e.target.value.trim().slice(0, 30)); if (!$('homev').hidden) brief($('hbrief')); });
 function greet() {
   const h = new Date().getHours(), n = name();
   return `${h < 12 ? 'صباح الخير' : 'مساء الخير'}${n ? ' يا ' + esc(n) : ''} ${h < 12 ? '☀️' : '🌙'}`;
@@ -126,18 +126,39 @@ function markNew(key, list) {
 }
 const isNew = x => fresh.has(x.id) && Date.now() - fresh.get(x.id) < 20 * 60e3;
 const newB = x => isNew(x) ? '<span class="newb">جديد</span>' : '';
+/* Arabic headlines: translated in small batches with the analyst key, cached on the device */
+const th = store.get('th', {}), thBusy = new Set();
+const thOn = () => !!X.clKey() && store.get('tha', true);
+const AD = s => s.replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+const head = x => thOn() && th[x.id]
+  ? `<a href="${esc(x.u)}" target="_blank" rel="noopener noreferrer">${esc(th[x.id])}</a><small class="en" dir="ltr">${esc(x.h)}</small>`
+  : `<a href="${esc(x.u)}" target="_blank" rel="noopener noreferrer" dir="ltr">${esc(x.h)}</a>`;
+async function trHeads(list, redraw) {
+  if (!thOn()) return;
+  const need = list.filter(x => x.id && !th[x.id] && !thBusy.has(x.id)).slice(0, 30);
+  if (!need.length) return;
+  need.forEach(x => thBusy.add(x.id));
+  try {
+    const out = await X.once('ترجم عناوين الأخبار المالية التالية إلى عربية واضحة ومختصرة. اكتب أسماء الشركات بالعربي إذا كان لها اسم عربي معروف، وأبقِ الرموز والأرقام كما هي. اكتب سطراً واحداً لكل عنوان بالصيغة "الرقم: الترجمة" وبنفس الترتيب، ولا تكتب أي شيء آخر.',
+      need.map((x, i) => `${i + 1}: ${x.h}`).join('\n'), null, 'low', 3000);
+    for (const m of AD(out).matchAll(/^\s*(\d+)\s*[:：.\-–)]\s*(.+)$/gm)) { const x = need[+m[1] - 1]; if (x && m[2].trim()) th[x.id] = m[2].trim(); }
+    const ks = Object.keys(th); for (const k of ks.slice(0, Math.max(0, ks.length - 400))) delete th[k];
+    store.set('th', th); redraw();
+  } catch {} finally { need.forEach(x => thBusy.delete(x.id)); }
+}
 function drawNews() {
   const has = !!X.clKey();
-  $('nwsum').hidden = !has || !nwItems.length;
+  $('nwsum').hidden = !has || !nwItems.length; $('thaw').hidden = !has;
   $('nwnote').textContent = has ? '' : 'الترجمة والتلخيص بالعربي تحتاج مفتاح المحلل الذكي.';
   $('nwl').innerHTML = nwItems.map((x, i) => `<li>
     ${x.img ? `<img src="${esc(x.img)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}
     <div>
-      ${newB(x)}<a href="${esc(x.u)}" target="_blank" rel="noopener noreferrer" dir="ltr">${esc(x.h)}</a>
-      <p class="nwm">${x.sym ? `<button class="chip" data-s="${esc(x.sym)}">${esc(OT.arName(x.sym, x.sym))}</button>` : ''}<span dir="ltr">${esc(x.src)}</span><span>${ago(x.t)}</span>${has ? `<button class="ghost sm" data-tr="${i}">ترجم</button>` : ''}</p>
+      ${newB(x)}${head(x)}
+      <p class="nwm">${x.sym ? `<button class="chip" data-s="${esc(x.sym)}">${esc(OT.arName(x.sym, x.sym))}</button>` : ''}<span dir="ltr">${esc(x.src)}</span><span>${ago(x.t)}</span>${has ? `<button class="ghost sm" data-tr="${i}">${th[x.id] && thOn() ? 'التفاصيل بالعربي' : 'ترجم'}</button>` : ''}</p>
       <div class="trn" id="tr${i}" hidden></div>
     </div></li>`).join('') || `<li class="sub">${nwMode === 'mine' ? 'ما فيه أخبار جديدة لأسهمك آخر 4 أيام. أضف أسهم لمحفظتك أو قائمة المتابعة، أو جرّب "أخبار السوق".' : 'ما وصلت أخبار.'}</li>`;
   nwItems.forEach((x, i) => { if (openTr.has(x.id) && tr[x.id]) { $('tr' + i).hidden = false; $('tr' + i).innerHTML = X.md(tr[x.id]); $('nwl').querySelector(`[data-tr="${i}"]`).textContent = 'إخفاء الترجمة'; } });
+  trHeads(nwItems, () => { if (!$('nwv').hidden && nwMode !== 'whale') drawNews(); });
 }
 async function showNews() {
   const my = ++nwRun;
@@ -148,19 +169,32 @@ async function showNews() {
   catch (e) { if (my === nwRun) $('nwl').innerHTML = `<li class="sub">${e.code === 429 ? 'طلبات كثيرة، انتظر دقيقة.' : 'تعذر تحميل الأخبار.'}</li>`; }
 }
 X.seg('nwmode', 'n', v => { nwMode = v; showNews(); });
+$('tha').checked = store.get('tha', true);
+$('tha').addEventListener('change', e => { store.set('tha', e.target.checked); drawNews(); });
 
 let lastLive = 0, rr = 0;
 function liveLabel() {
   $('nwlive').hidden = nwMode === 'whale' || !lastLive && !nwItems.length;
   $('nwlive').textContent = 'مباشر · تتحدث كل دقيقة' + (lastLive ? ' · آخر تحديث ' + new Date(lastLive).toLocaleTimeString('en-GB', {hour: '2-digit', minute: '2-digit'}) : '');
 }
+let homeRun = 0;
 async function homeNews(el) {
-  let l = [];
-  try { l = [...await loadNews('mine'), ...await loadNews('mkt')]; } catch {}
-  const seen = new Set(); l = l.filter(x => !seen.has(x.h) && seen.add(x.h)).sort((a, b) => b.t - a.t).slice(0, 8);
-  markNew('home', l);
-  el.innerHTML = l.map(x => `<li><div>${newB(x)}<a href="${esc(x.u)}" target="_blank" rel="noopener noreferrer" dir="ltr">${esc(x.h)}</a>
-    <p class="nwm">${x.sym ? `<button class="chip" data-s="${esc(x.sym)}">${esc(OT.arName(x.sym, x.sym))}</button>` : '<span class="chip">السوق</span>'}<span dir="ltr">${esc(x.src)}</span><span>${ago(x.t)}</span></p></div></li>`).join('') || '<li class="sub">ما وصلت أخبار.</li>';
+  const my = ++homeRun;
+  const draw = (l, mark) => {
+    const seen = new Set(); l = l.filter(x => !seen.has(x.h) && seen.add(x.h)).sort((a, b) => b.t - a.t).slice(0, 8);
+    if (mark) markNew('home', l);
+    el.innerHTML = l.map(x => `<li><div>${newB(x)}${head(x)}
+    <p class="nwm">${x.sym ? `<button class="chip" data-s="${esc(x.sym)}">${esc(OT.arName(x.sym, x.sym))}</button>` : '<span class="chip">السوق</span>'}<span dir="ltr">${esc(x.src)}</span><span>${ago(x.t)}</span></p></div></li>`).join('') || '<li class="sub">ما وصلت أخبار. تأكد من الاتصال وحاول بعد شوي.</li>';
+    return l;
+  };
+  let mk = [], mn = [];
+  try { mk = await loadNews('mkt'); } catch {}
+  if (my !== homeRun) return;
+  if (mk.length && !known.home) draw(mk, false);
+  try { mn = await loadNews('mine'); } catch {}
+  if (my !== homeRun) return;
+  const l = draw([...mn, ...mk], true);
+  trHeads(l, () => { if (!$('homev').hidden) draw(l, false); });
 }
 X.homeNews = homeNews;
 /* every minute while the news or home page is open: refresh market news and 3 of the user's stocks in turn */
@@ -183,7 +217,7 @@ $('nwl').addEventListener('click', async e => {
   const c = e.target.closest('[data-s]'); if (c) { location.hash = c.dataset.s; return; }
   const b = e.target.closest('[data-tr]'); if (!b) return;
   const i = +b.dataset.tr, x = nwItems[i], box = $('tr' + i);
-  if (!box.hidden) { box.hidden = true; b.textContent = 'ترجم'; openTr.delete(x.id); return; }
+  if (!box.hidden) { box.hidden = true; b.textContent = th[x.id] && thOn() ? 'التفاصيل بالعربي' : 'ترجم'; openTr.delete(x.id); return; }
   box.hidden = false; b.textContent = 'إخفاء الترجمة'; openTr.add(x.id);
   if (tr[x.id]) { box.innerHTML = X.md(tr[x.id]); return; }
   box.innerHTML = '<p class="think">جارٍ الترجمة…</p>';
@@ -218,7 +252,6 @@ async function brief(el) {
   const {st, mv, earn, divs} = await briefInfo(), cls = v => v >= 0 ? 'up' : 'dn', nm = s => esc(OT.arName(s, s));
   const L = [X.occ?.(), X.zakatLine?.()].filter(Boolean).map(t => `<li>${t}</li>`);
   L.push(`<li>🏛️ ${OT.mktOpen ? 'السوق الأمريكي مفتوح الآن.' : esc(OT.closedNote())}</li>`);
-  if (X.saLine) L.push(`<li>${X.saLine()}</li>`);
   if (st.rows.length) L.push(`<li>💼 قيمة محفظتك <b class="n money">$${f2(st.tv)}</b>، تغير اليوم <b class="n ${cls(st.td)}">${sign(st.dayp)}</b> بقيمة <span class="n money">${st.td >= 0 ? '+' : '-'}$${f2(Math.abs(st.td))}</span>، والعائد الكلي <b class="n ${cls(st.ret)}">${sign(st.ret)}</b>.</li>`);
   else L.push('<li>💼 محفظتك فاضية. أضف أسهمك من تبويب "محفظتي" عشان يصير الملخص عنك.</li>');
   if (mv.length > 1) L.push(`<li>🚀 الأفضل من أسهمك: ${nm(mv[0].s)} <b class="n ${cls(mv[0].dp)}">${sign(mv[0].dp)}</b>، والأضعف: ${nm(mv[mv.length - 1].s)} <b class="n ${cls(mv[mv.length - 1].dp)}">${sign(mv[mv.length - 1].dp)}</b>.</li>`);
@@ -252,7 +285,7 @@ document.addEventListener('click', async e => {
   } catch (er) { out.innerHTML = `<p class="err">${X.aiErr(er)}</p>`; }
   b.disabled = false;
 });
-X.nw = () => { brief($('brief')); showNews(); };
+X.nw = () => showNews();
 X.brief = brief;
 X.pfStats = pfStats;
 

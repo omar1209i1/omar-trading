@@ -5,8 +5,7 @@ Writes:
   data/fund.json           per ticker: debt, cash + short-term investments, shares, last/previous close,
                            receivables, inventory, interest income, revenue (Sharia, zakat, purification, heatmap)
                            and the last dividends [[day, amount], ...] (dividend calendar)
-  data/sa.json             latest Saudi (Tadawul) quotes; `--sa-quotes` refreshes only this file during market hours
-Also writes history for the benchmarks SPY (S&P 500) and TASI (Saudi index).
+Also writes history for the benchmark SPY (S&P 500).
 Source: Yahoo Finance public chart and fundamentals endpoints.
 """
 import json, os, re, sys, time, urllib.parse, urllib.request
@@ -35,32 +34,11 @@ def tickers():
     return list(dict.fromkeys(re.findall(r"\['([A-Z.]+)','", src)))
 
 
-def sa_tickers():
-    src = open(os.path.join(ROOT, "companies.js"), encoding="utf8").read()
-    return [t + ".SR" for t in dict.fromkeys(re.findall(r"\['(\d{4})','", src))]
-
-
-BENCH = {"SPY": "SPY", "TASI": "^TASI.SR"}
+BENCH = {"SPY": "SPY"}
 
 
 def ysym(t):
-    return t if t.endswith(".SR") or t.startswith("^") else t.replace(".", "-")
-
-
-def sa_quotes():
-    q = {}
-    for t in sa_tickers() + ["^TASI.SR"]:
-        try:
-            m = get(f"https://query1.finance.yahoo.com/v8/finance/chart/{urllib.parse.quote(t)}?range=1d&interval=5m")["chart"]["result"][0]["meta"]
-            q["TASI" if t.startswith("^") else t[:-3]] = [m["regularMarketPrice"], m.get("chartPreviousClose") or m.get("previousClose"),
-                                                          m.get("regularMarketDayHigh"), m.get("regularMarketDayLow"), m.get("regularMarketTime")]
-        except Exception as e:
-            print("FAILED", t, e, file=sys.stderr)
-        time.sleep(0.2)
-    if len(q) < 30:
-        sys.exit(f"only {len(q)} Saudi quotes, keeping old file")
-    json.dump({"updated": int(time.time()), "q": q}, open(os.path.join(ROOT, "data", "sa.json"), "w"), separators=(",", ":"))
-    print("saudi quotes", len(q))
+    return t.replace(".", "-")
 
 
 def hist(t):
@@ -91,8 +69,6 @@ def fund(t):
 
 
 def main():
-    if "--sa-quotes" in sys.argv:
-        return sa_quotes()
     for name, t in BENCH.items():
         try:
             h, _ = hist(t)
@@ -100,7 +76,7 @@ def main():
         except Exception as e:
             print("FAILED", t, e, file=sys.stderr)
     fnd, ok, bad = {}, 0, []
-    for t in tickers() + sa_tickers():
+    for t in tickers():
         try:
             h, divs = hist(t)
             with open(os.path.join(ROOT, "data", "hist", t + ".json"), "w") as f:
@@ -123,7 +99,6 @@ def main():
             fnd[t] = old[t]
     json.dump({"updated": time.strftime("%Y-%m-%d", time.gmtime()), "f": fnd}, open(p, "w"), separators=(",", ":"))
     print(f"ok {ok}, failed {len(bad)}: {bad}")
-    sa_quotes()
 
 
 if __name__ == "__main__":

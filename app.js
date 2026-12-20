@@ -288,7 +288,7 @@ async function show(sym) {
 }
 
 async function market() {
-  try { const m = await fh('/stock/market-status', {exchange: 'US'}); const was = mktOpen; mktOpen = !!m.isOpen; if (was !== mktOpen && cur) drawChart(); $('mkt').textContent = m.isOpen ? 'السوق مفتوح' : (m.holiday ? 'السوق مغلق (عطلة)' : 'السوق مغلق'); $('mkt').className = 'mkt' + (m.isOpen ? ' open' : ''); } catch {}
+  try { const m = await fh('/stock/market-status', {exchange: 'US'}); const was = mktOpen; mktOpen = !!m.isOpen; if (was !== mktOpen) { if (cur) drawChart(); window.OTX?.mkt?.(); } $('mkt').textContent = m.isOpen ? 'السوق مفتوح' : (m.holiday ? 'السوق مغلق (عطلة)' : 'السوق مغلق'); $('mkt').className = 'mkt' + (m.isOpen ? ' open' : ''); } catch {}
 }
 
 function start() {
@@ -301,15 +301,14 @@ addEventListener('hashchange', () => { $('res').hidden = true; $('q').value = ''
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && cur && KEY) { pollWatch(); if (!ws || ws.readyState > 1) openWS(cur); } });
 
 /* ---------- views & sectors ---------- */
-const VIEWS = {home: 'homev', co: 'app', nw: 'nwv', sec: 'secv', sa: 'sav', map: 'mapv', pf: 'pfv', pp: 'ppv', cal: 'calv', ai: 'aiv'};
-const HASH = {home: 'home', news: 'nw', sectors: 'sec', saudi: 'sa', map: 'map', portfolio: 'pf', paper: 'pp', calendar: 'cal', analyst: 'ai'};
+const VIEWS = {home: 'homev', co: 'app', nw: 'nwv', sec: 'secv', map: 'mapv', pf: 'pfv', pp: 'ppv', cal: 'calv', ai: 'aiv'};
+const HASH = {home: 'home', news: 'nw', sectors: 'sec', map: 'map', portfolio: 'pf', paper: 'pp', calendar: 'cal', analyst: 'ai'};
 function view(v) {
   for (const [k, id] of Object.entries(VIEWS)) { $(id).hidden = k !== v; const t = $('v-' + k); t.setAttribute('aria-selected', k === v); if (k === v) { const c = t.parentElement, r = t.getBoundingClientRect(), cr = c.getBoundingClientRect(); if (r.left < cr.left) c.scrollLeft -= cr.left - r.left + 8; else if (r.right > cr.right) c.scrollLeft += r.right - cr.right + 8; } }
 }
 function route() {
   const h = decodeURIComponent(location.hash.slice(1)), v = HASH[h];
-  if (h.startsWith('saudi/')) { view('sa'); window.OTX?.sa?.(h.slice(6)); return; }
-  if (!h) { view('home'); window.OTX?.home?.(); return; }
+  if (!h || h.startsWith('saudi')) { view('home'); window.OTX?.home?.(); return; }
   if (v === 'sec') { view('sec'); drawSectors(); } else if (v === 'pf') { view('pf'); drawPf(); pollPort(); }
   else if (v) { view(v); window.OTX?.[v]?.(); } else show(h);
 }
