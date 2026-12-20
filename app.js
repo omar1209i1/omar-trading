@@ -167,7 +167,7 @@ function drawChart() {
   } else {
     const h = histD[cur];
     if (h === undefined) { svg.style.display = 'none'; return hint('جارٍ تحميل سجل الأسعار…'); }
-    if (!h) { svg.style.display = 'none'; return hint('لا يتوفر سجل أسعار لهذه الشركة لأنها خارج قائمة الـ217 شركة. اختر "اليوم" لمتابعة السعر اللحظي.', true); }
+    if (!h) { svg.style.display = 'none'; return hint('لا يتوفر سجل أسعار لهذه الشركة لأنها خارج قائمة الـ500 شركة. اختر "اليوم" لمتابعة السعر اللحظي.', true); }
     const n = rngSel === 'all' ? h.t.length : +rngSel;
     pts = h.t.slice(-n).map((t, i) => [t * 864e5, h.c[h.c.length - Math.min(n, h.c.length) + i]]);
     if (q?.c && q.t && Math.floor(q.t / 86400) > h.t[h.t.length - 1]) pts.push([Math.floor(q.t / 86400) * 864e5, q.c]);
