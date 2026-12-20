@@ -433,5 +433,6 @@ $('clkey').addEventListener('click', () => {
   if (location.hash === '#analyst') OTX.ai(); else location.hash = 'analyst';
 });
 clStatus();
+OTX.askAI = q => { pendingQ = q; if (location.hash === '#analyst') OTX.ai(); else location.hash = 'analyst'; };
 Object.assign(OTX, {md, divInfo, earnList, clKey, once, aiErr, today, dstr, usd, sar, mine, FREQ, quote, seg, DAY});
 }

@@ -31,9 +31,11 @@
     <ul id="res" class="res" hidden></ul>
   </div>
   <div class="views" role="tablist">
-    <button id="v-co" role="tab" aria-selected="true">الشركة</button>
+    <button id="v-home" role="tab" aria-selected="true">الرئيسية</button>
+    <button id="v-co" role="tab" aria-selected="false">الشركة</button>
     <button id="v-nw" role="tab" aria-selected="false">الأخبار</button>
     <button id="v-sec" role="tab" aria-selected="false">القطاعات</button>
+    <button id="v-sa" role="tab" aria-selected="false">السوق السعودي</button>
     <button id="v-map" role="tab" aria-selected="false">الخريطة</button>
     <button id="v-pf" role="tab" aria-selected="false">محفظتي</button>
     <button id="v-pp" role="tab" aria-selected="false">تداول تجريبي</button>
@@ -53,14 +55,29 @@
   <p id="kerr" class="err" hidden></p>
 </div></section>
 
+<main id="homev" hidden>
+<section class="band"><div class="wrap">
+  <div class="brief card2" id="hbrief"></div>
+  <div class="idx" id="hidx"></div>
+  <div class="card2 hnews">
+    <div class="anhd"><h3>آخر الأخبار <span class="live">مباشر</span></h3><a class="lnk2" href="#news">كل الأخبار ←</a></div>
+    <ul class="nwl" id="hnews"><li class="sub">جارٍ التحميل…</li></ul>
+  </div>
+  <div class="short" id="hshort">
+    <a href="#portfolio"><span>💼</span>محفظتي</a><a href="#map"><span>🗺️</span>خريطة السوق</a><a href="#saudi"><span>🇸🇦</span>السوق السعودي</a>
+    <a href="#analyst"><span>🤖</span>المحلل الذكي</a><a href="#calendar"><span>📅</span>التقويم</a><a href="#paper"><span>🎮</span>تداول تجريبي</a>
+  </div>
+</div></section>
+</main>
+
 <main id="nwv" hidden>
 <section class="band"><div class="wrap">
   <div class="brief card2" id="brief"></div>
   <h2>الأخبار</h2>
   <div class="seg" id="nwmode" role="group" aria-label="نوع الأخبار">
-    <button data-n="mine" aria-pressed="true">أخبار أسهمي</button><button data-n="mkt" aria-pressed="false">أخبار السوق</button>
+    <button data-n="mine" aria-pressed="true">أخبار أسهمي</button><button data-n="mkt" aria-pressed="false">أخبار السوق</button><button data-n="whale" aria-pressed="false">🐋 رادار الحيتان</button>
   </div>
-  <div class="nwbar"><button class="pri" id="nwsum">لخّص لي الأخبار بالعربي</button><small class="sub" id="nwnote"></small></div>
+  <div class="nwbar"><button class="pri" id="nwsum">لخّص لي الأخبار بالعربي</button><small class="sub" id="nwnote"></small><small class="live" id="nwlive" hidden>مباشر</small></div>
   <div id="nwai"></div>
   <ul class="nwl" id="nwl"><li class="sub">جارٍ التحميل…</li></ul>
 </div></section>
@@ -77,6 +94,20 @@
 </div></section>
 </main>
 
+<main id="sav" hidden>
+<section class="band"><div class="wrap">
+  <h2>السوق السعودي</h2>
+  <div class="tasi" id="tasi"></div>
+  <div id="sadet" hidden></div>
+  <div id="salst">
+    <div class="chips scroll" id="sachips"></div>
+    <div class="sort" id="sasort"><span>ترتيب:</span><button class="ghost" data-o="def" aria-pressed="true">الافتراضي</button><button class="ghost" data-o="up" aria-pressed="false">الأكثر ارتفاعاً</button><button class="ghost" data-o="dn" aria-pressed="false">الأكثر انخفاضاً</button></div>
+    <div class="list" id="salist"></div>
+  </div>
+  <p class="sub" id="sanote"></p>
+</div></section>
+</main>
+
 <main id="mapv" hidden>
 <section class="band"><div class="wrap">
   <h2>خريطة السوق</h2>
@@ -90,7 +121,7 @@
 
 <main id="pfv" hidden>
 <section class="band"><div class="wrap">
-  <div class="anhd"><h2>محفظتي</h2><button class="ghost" id="shareb">📸 صورة أداء محفظتي</button></div>
+  <div class="anhd"><h2>محفظتي</h2><div class="dbtn"><button class="ghost" id="mrepb">📅 تقرير الشهر</button><button class="ghost" id="shareb">📸 صورة أداء محفظتي</button></div></div>
   <div class="pfsum" id="pfsum"></div>
   <div class="pfgrid">
     <div class="pftab">
@@ -120,12 +151,14 @@
         <button data-z="trade" aria-pressed="true">مضاربة (للبيع)</button><button data-z="inv" aria-pressed="false">استثمار طويل</button>
       </div>
       <div id="zout"></div>
+      <div class="zdate"><span>موعد زكاتك السنوي (هجري) عشان أذكرك قبله:</span><select id="zday" aria-label="اليوم"><option value="">اليوم</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option><option value="10">10</option><option value="11">11</option><option value="12">12</option><option value="13">13</option><option value="14">14</option><option value="15">15</option><option value="16">16</option><option value="17">17</option><option value="18">18</option><option value="19">19</option><option value="20">20</option><option value="21">21</option><option value="22">22</option><option value="23">23</option><option value="24">24</option><option value="25">25</option><option value="26">26</option><option value="27">27</option><option value="28">28</option><option value="29">29</option><option value="30">30</option></select><select id="zmon" aria-label="الشهر"><option value="">الشهر</option><option value="1">محرم</option><option value="2">صفر</option><option value="3">ربيع الأول</option><option value="4">ربيع الآخر</option><option value="5">جمادى الأولى</option><option value="6">جمادى الآخرة</option><option value="7">رجب</option><option value="8">شعبان</option><option value="9">رمضان</option><option value="10">شوال</option><option value="11">ذو القعدة</option><option value="12">ذو الحجة</option></select></div>
     </div>
     <div class="card2">
       <h3>توزيعات الأرباح المتوقعة</h3>
       <div id="dvout"></div>
     </div>
   </div>
+  <div class="card2 ach"><h3>🏆 إنجازاتي</h3><div class="achl" id="achl"></div></div>
   <details class="bk">
     <summary>نسخة احتياطية للمحفظة</summary>
     <p class="sub">المحفظة محفوظة في هذا الجهاز فقط. انسخ النص واحفظه، والصقه هنا في جهاز ثاني ثم اضغط استعادة.</p>
@@ -223,6 +256,12 @@
   <div class="an" id="an"></div>
 </div></section>
 
+<section class="band strip"><div class="wrap">
+  <h2>🐋 رادار الحيتان</h2>
+  <p class="sub">هل المدراء وكبار الملاك يشترون أسهم شركتهم أو يبيعونها؟ من إفصاحاتهم الرسمية خلال آخر 6 شهور.</p>
+  <div id="whale"><p class="sub">جارٍ التحميل…</p></div>
+</div></section>
+
 <section class="band strip"><div class="wrap two">
   <div>
     <h2 id="revh">الإيرادات وصافي الربح</h2>
@@ -278,6 +317,12 @@
   <div class="dbtn"><button class="ghost" id="bdnews">افتح الأخبار</button><button class="pri" id="bdclose">تمام</button></div>
 </dialog>
 
+<dialog id="mdlg" class="bdlg">
+  <div id="mbody"></div>
+  <div class="dbtn"><button class="pri" id="mclose">تمام</button></div>
+</dialog>
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
 <dialog id="shdlg" class="shdlg">
   <h3>صورة أداء محفظتك</h3>
   <p class="sub">فيها النسب فقط، بدون مبالغ أو كميات.</p>
@@ -289,5 +334,7 @@
 <script src="app.js"></script>
 <script src="extra.js"></script>
 <script src="extra2.js"></script>
+<script src="extra3.js"></script>
+<script src="extra4.js"></script>
 </body>
 </html>

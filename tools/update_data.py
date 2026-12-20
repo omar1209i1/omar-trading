@@ -5,16 +5,18 @@ Writes:
   data/fund.json           per ticker: debt, cash + short-term investments, shares, last/previous close,
                            receivables, inventory, interest income, revenue (Sharia, zakat, purification, heatmap)
                            and the last dividends [[day, amount], ...] (dividend calendar)
+  data/sa.json             latest Saudi (Tadawul) quotes; `--sa-quotes` refreshes only this file during market hours
+Also writes history for the benchmarks SPY (S&P 500) and TASI (Saudi index).
 Source: Yahoo Finance public chart and fundamentals endpoints.
 """
-import json, os, re, sys, time, urllib.request
+import json, os, re, sys, time, urllib.parse, urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 UA = {"User-Agent": "Mozilla/5.0"}
 TY = ("annualTotalDebt,quarterlyTotalDebt,annualCashCashEquivalentsAndShortTermInvestments,"
       "quarterlyCashCashEquivalentsAndShortTermInvestments,annualOrdinarySharesNumber,quarterlyOrdinarySharesNumber,"
       "annualAccountsReceivable,quarterlyAccountsReceivable,annualInventory,quarterlyInventory,"
-      "annualInterestIncome,annualOperatingRevenue")
+      "annualInterestIncome,annualOperatingRevenue,annualNetIncome")
 
 
 def get(url):
@@ -30,11 +32,39 @@ def get(url):
 
 def tickers():
     src = open(os.path.join(ROOT, "companies.js"), encoding="utf8").read()
-    return re.findall(r"\['([A-Z.]+)','", src)
+    return list(dict.fromkeys(re.findall(r"\['([A-Z.]+)','", src)))
+
+
+def sa_tickers():
+    src = open(os.path.join(ROOT, "companies.js"), encoding="utf8").read()
+    return [t + ".SR" for t in dict.fromkeys(re.findall(r"\['(\d{4})','", src))]
+
+
+BENCH = {"SPY": "SPY", "TASI": "^TASI.SR"}
+
+
+def ysym(t):
+    return t if t.endswith(".SR") or t.startswith("^") else t.replace(".", "-")
+
+
+def sa_quotes():
+    q = {}
+    for t in sa_tickers() + ["^TASI.SR"]:
+        try:
+            m = get(f"https://query1.finance.yahoo.com/v8/finance/chart/{urllib.parse.quote(t)}?range=1d&interval=5m")["chart"]["result"][0]["meta"]
+            q["TASI" if t.startswith("^") else t[:-3]] = [m["regularMarketPrice"], m.get("chartPreviousClose") or m.get("previousClose"),
+                                                          m.get("regularMarketDayHigh"), m.get("regularMarketDayLow"), m.get("regularMarketTime")]
+        except Exception as e:
+            print("FAILED", t, e, file=sys.stderr)
+        time.sleep(0.2)
+    if len(q) < 30:
+        sys.exit(f"only {len(q)} Saudi quotes, keeping old file")
+    json.dump({"updated": int(time.time()), "q": q}, open(os.path.join(ROOT, "data", "sa.json"), "w"), separators=(",", ":"))
+    print("saudi quotes", len(q))
 
 
 def hist(t):
-    y = get(f"https://query1.finance.yahoo.com/v8/finance/chart/{t.replace('.', '-')}?range=5y&interval=1d&events=div")["chart"]["result"][0]
+    y = get(f"https://query1.finance.yahoo.com/v8/finance/chart/{urllib.parse.quote(ysym(t))}?range=5y&interval=1d&events=div")["chart"]["result"][0]
     ts, cl = y["timestamp"], y["indicators"]["quote"][0]["close"]
     pts = [(a // 86400, round(c, 2)) for a, c in zip(ts, cl) if c is not None]
     divs = sorted((d["date"] // 86400, round(d["amount"], 4)) for d in (y.get("events") or {}).get("dividends", {}).values())
@@ -47,7 +77,7 @@ def latest(series):
 
 
 def fund(t):
-    d = get(f"https://query1.finance.yahoo.com/ws/fundamentals-timeseries/v1/finance/timeseries/{t.replace('.', '-')}"
+    d = get(f"https://query1.finance.yahoo.com/ws/fundamentals-timeseries/v1/finance/timeseries/{ysym(t)}"
             f"?type={TY}&period1=1600000000&period2=1900000000")
     o = {r["meta"]["type"][0]: r.get(r["meta"]["type"][0]) for r in d["timeseries"]["result"]}
     pick = lambda k: latest(o.get("quarterly" + k)) or latest(o.get("annual" + k))
@@ -56,12 +86,21 @@ def fund(t):
         sh *= 1500  # class A count -> B equivalents
     return {"debt": pick("TotalDebt"), "cash": pick("CashCashEquivalentsAndShortTermInvestments"), "shares": sh,
             "rec": pick("AccountsReceivable"), "inv": pick("Inventory"),
-            "intr": latest(o.get("annualInterestIncome")), "rev": latest(o.get("annualOperatingRevenue"))}
+            "intr": latest(o.get("annualInterestIncome")), "rev": latest(o.get("annualOperatingRevenue")),
+            "ni": latest(o.get("annualNetIncome"))}
 
 
 def main():
+    if "--sa-quotes" in sys.argv:
+        return sa_quotes()
+    for name, t in BENCH.items():
+        try:
+            h, _ = hist(t)
+            json.dump(h, open(os.path.join(ROOT, "data", "hist", name + ".json"), "w"), separators=(",", ":"))
+        except Exception as e:
+            print("FAILED", t, e, file=sys.stderr)
     fnd, ok, bad = {}, 0, []
-    for t in tickers():
+    for t in tickers() + sa_tickers():
         try:
             h, divs = hist(t)
             with open(os.path.join(ROOT, "data", "hist", t + ".json"), "w") as f:
@@ -84,6 +123,7 @@ def main():
             fnd[t] = old[t]
     json.dump({"updated": time.strftime("%Y-%m-%d", time.gmtime()), "f": fnd}, open(p, "w"), separators=(",", ":"))
     print(f"ok {ok}, failed {len(bad)}: {bad}")
+    sa_quotes()
 
 
 if __name__ == "__main__":

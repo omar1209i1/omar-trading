@@ -104,19 +104,28 @@ const ago = t => {
 };
 const slim = (l, n) => (l || []).filter(x => x.headline).sort((a, b) => b.datetime - a.datetime).slice(0, n)
   .map(x => ({id: x.id, t: x.datetime, h: x.headline, s: (x.summary || '').slice(0, 400), src: x.source, u: x.url, img: x.image}));
-async function loadNews(mode) {
-  if (mode === 'mkt') return OT.cached('nw_mkt', async () => slim(await OT.fh('/news', {category: 'general'}), 30), 900e3);
+async function loadNews(mode, force = new Set()) {
+  if (mode === 'mkt') return OT.cached('nw_mkt', async () => slim(await OT.fh('/news', {category: 'general'}), 30), force.has('mkt') ? 1 : 900e3);
   const syms = [...X.mine()].slice(0, 12), t0 = X.today(), all = [];
   const ymd = d => new Date(d * X.DAY).toISOString().slice(0, 10);
   for (const s of syms) {
     try {
-      const l = await OT.cached('nw_' + s, async () => slim(await OT.fh('/company-news', {symbol: s, from: ymd(t0 - 4), to: ymd(t0)}), 6), 1800e3);
+      const l = await OT.cached('nw_' + s, async () => slim(await OT.fh('/company-news', {symbol: s, from: ymd(t0 - 4), to: ymd(t0)}), 6), force.has(s) ? 1 : 1800e3);
       all.push(...l.map(x => ({...x, sym: s})));
     } catch (e) { if (e.code === 429) break; }
   }
   const seen = new Set();
   return all.filter(x => !seen.has(x.h) && seen.add(x.h)).sort((a, b) => b.t - a.t).slice(0, 40);
 }
+/* live updates: remember what was already shown, and mark anything that arrives later as new */
+const known = {}, fresh = new Map(), openTr = new Set();
+function markNew(key, list) {
+  const k = known[key] ||= new Set(), first = !k.size;
+  for (const x of list) { if (!k.has(x.id)) { k.add(x.id); if (!first) fresh.set(x.id, Date.now()); } }
+  return list;
+}
+const isNew = x => fresh.has(x.id) && Date.now() - fresh.get(x.id) < 20 * 60e3;
+const newB = x => isNew(x) ? '<span class="newb">جديد</span>' : '';
 function drawNews() {
   const has = !!X.clKey();
   $('nwsum').hidden = !has || !nwItems.length;
@@ -124,24 +133,58 @@ function drawNews() {
   $('nwl').innerHTML = nwItems.map((x, i) => `<li>
     ${x.img ? `<img src="${esc(x.img)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}
     <div>
-      <a href="${esc(x.u)}" target="_blank" rel="noopener noreferrer" dir="ltr">${esc(x.h)}</a>
+      ${newB(x)}<a href="${esc(x.u)}" target="_blank" rel="noopener noreferrer" dir="ltr">${esc(x.h)}</a>
       <p class="nwm">${x.sym ? `<button class="chip" data-s="${esc(x.sym)}">${esc(OT.arName(x.sym, x.sym))}</button>` : ''}<span dir="ltr">${esc(x.src)}</span><span>${ago(x.t)}</span>${has ? `<button class="ghost sm" data-tr="${i}">ترجم</button>` : ''}</p>
       <div class="trn" id="tr${i}" hidden></div>
     </div></li>`).join('') || `<li class="sub">${nwMode === 'mine' ? 'ما فيه أخبار جديدة لأسهمك آخر 4 أيام. أضف أسهم لمحفظتك أو قائمة المتابعة، أو جرّب "أخبار السوق".' : 'ما وصلت أخبار.'}</li>`;
+  nwItems.forEach((x, i) => { if (openTr.has(x.id) && tr[x.id]) { $('tr' + i).hidden = false; $('tr' + i).innerHTML = X.md(tr[x.id]); $('nwl').querySelector(`[data-tr="${i}"]`).textContent = 'إخفاء الترجمة'; } });
 }
 async function showNews() {
   const my = ++nwRun;
+  $('nwsum').hidden = nwMode === 'whale' || !X.clKey(); $('nwnote').textContent = '';
+  if (nwMode === 'whale') { $('nwai').innerHTML = ''; return X.whaleFeed?.($('nwl'), () => my === nwRun); }
   $('nwl').innerHTML = '<li class="sub">جارٍ تحميل الأخبار…</li>'; $('nwai').innerHTML = '';
-  try { const l = await loadNews(nwMode); if (my !== nwRun) return; nwItems = l; drawNews(); }
+  try { const l = await loadNews(nwMode); if (my !== nwRun) return; nwItems = markNew(nwMode, l); drawNews(); liveLabel(); }
   catch (e) { if (my === nwRun) $('nwl').innerHTML = `<li class="sub">${e.code === 429 ? 'طلبات كثيرة، انتظر دقيقة.' : 'تعذر تحميل الأخبار.'}</li>`; }
 }
 X.seg('nwmode', 'n', v => { nwMode = v; showNews(); });
+
+let lastLive = 0, rr = 0;
+function liveLabel() {
+  $('nwlive').hidden = nwMode === 'whale' || !lastLive && !nwItems.length;
+  $('nwlive').textContent = 'مباشر · تتحدث كل دقيقة' + (lastLive ? ' · آخر تحديث ' + new Date(lastLive).toLocaleTimeString('en-GB', {hour: '2-digit', minute: '2-digit'}) : '');
+}
+async function homeNews(el) {
+  let l = [];
+  try { l = [...await loadNews('mine'), ...await loadNews('mkt')]; } catch {}
+  const seen = new Set(); l = l.filter(x => !seen.has(x.h) && seen.add(x.h)).sort((a, b) => b.t - a.t).slice(0, 8);
+  markNew('home', l);
+  el.innerHTML = l.map(x => `<li><div>${newB(x)}<a href="${esc(x.u)}" target="_blank" rel="noopener noreferrer" dir="ltr">${esc(x.h)}</a>
+    <p class="nwm">${x.sym ? `<button class="chip" data-s="${esc(x.sym)}">${esc(OT.arName(x.sym, x.sym))}</button>` : '<span class="chip">السوق</span>'}<span dir="ltr">${esc(x.src)}</span><span>${ago(x.t)}</span></p></div></li>`).join('') || '<li class="sub">ما وصلت أخبار.</li>';
+}
+X.homeNews = homeNews;
+/* every minute while the news or home page is open: refresh market news and 3 of the user's stocks in turn */
+async function liveTick() {
+  if (document.visibilityState !== 'visible' || !$('setup').hidden) return;
+  const onNews = !$('nwv').hidden && nwMode !== 'whale', onHome = !$('homev').hidden;
+  if (!onNews && !onHome) return;
+  const force = new Set();
+  if (onHome || nwMode === 'mkt') force.add('mkt');
+  if (onHome || nwMode === 'mine') { const syms = [...X.mine()].slice(0, 12); for (let i = 0; i < Math.min(3, syms.length); i++) force.add(syms[(rr + i) % syms.length]); rr += 3; }
+  try {
+    if (onNews) { const l = await loadNews(nwMode, force); if (!$('nwv').hidden && nwMode !== 'whale') { nwItems = markNew(nwMode, l); drawNews(); } }
+    if (onHome) { if (!onNews) { await loadNews('mkt', force); await loadNews('mine', force); } homeNews($('hnews')); }
+    lastLive = Date.now(); liveLabel();
+  } catch {}
+}
+setInterval(liveTick, 60e3);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') liveTick(); });
 $('nwl').addEventListener('click', async e => {
   const c = e.target.closest('[data-s]'); if (c) { location.hash = c.dataset.s; return; }
   const b = e.target.closest('[data-tr]'); if (!b) return;
   const i = +b.dataset.tr, x = nwItems[i], box = $('tr' + i);
-  if (!box.hidden) { box.hidden = true; b.textContent = 'ترجم'; return; }
-  box.hidden = false; b.textContent = 'إخفاء الترجمة';
+  if (!box.hidden) { box.hidden = true; b.textContent = 'ترجم'; openTr.delete(x.id); return; }
+  box.hidden = false; b.textContent = 'إخفاء الترجمة'; openTr.add(x.id);
   if (tr[x.id]) { box.innerHTML = X.md(tr[x.id]); return; }
   box.innerHTML = '<p class="think">جارٍ الترجمة…</p>';
   try {
@@ -173,7 +216,9 @@ async function briefInfo() {
 }
 async function brief(el) {
   const {st, mv, earn, divs} = await briefInfo(), cls = v => v >= 0 ? 'up' : 'dn', nm = s => esc(OT.arName(s, s));
-  const L = [`<li>🏛️ ${OT.mktOpen ? 'السوق الأمريكي مفتوح الآن.' : esc(OT.closedNote())}</li>`];
+  const L = [X.occ?.(), X.zakatLine?.()].filter(Boolean).map(t => `<li>${t}</li>`);
+  L.push(`<li>🏛️ ${OT.mktOpen ? 'السوق الأمريكي مفتوح الآن.' : esc(OT.closedNote())}</li>`);
+  if (X.saLine) L.push(`<li>${X.saLine()}</li>`);
   if (st.rows.length) L.push(`<li>💼 قيمة محفظتك <b class="n money">$${f2(st.tv)}</b>، تغير اليوم <b class="n ${cls(st.td)}">${sign(st.dayp)}</b> بقيمة <span class="n money">${st.td >= 0 ? '+' : '-'}$${f2(Math.abs(st.td))}</span>، والعائد الكلي <b class="n ${cls(st.ret)}">${sign(st.ret)}</b>.</li>`);
   else L.push('<li>💼 محفظتك فاضية. أضف أسهمك من تبويب "محفظتي" عشان يصير الملخص عنك.</li>');
   if (mv.length > 1) L.push(`<li>🚀 الأفضل من أسهمك: ${nm(mv[0].s)} <b class="n ${cls(mv[0].dp)}">${sign(mv[0].dp)}</b>، والأضعف: ${nm(mv[mv.length - 1].s)} <b class="n ${cls(mv[mv.length - 1].dp)}">${sign(mv[mv.length - 1].dp)}</b>.</li>`);
@@ -208,6 +253,8 @@ document.addEventListener('click', async e => {
   b.disabled = false;
 });
 X.nw = () => { brief($('brief')); showNews(); };
+X.brief = brief;
+X.pfStats = pfStats;
 
 /* show the brief once a day when the app opens */
 $('bdoff').checked = store.get('brief_off', false);
@@ -215,7 +262,7 @@ $('bdoff').addEventListener('change', e => store.set('brief_off', e.target.check
 $('bdclose').addEventListener('click', () => $('bdlg').close());
 $('bdnews').addEventListener('click', () => { $('bdlg').close(); location.hash = 'news'; });
 setTimeout(async () => {
-  if (store.get('brief_off', false) || store.get('brief_day', '') === dayKey() || !$('setup').hidden) return;
+  if (store.get('brief_off', false) || store.get('brief_day', '') === dayKey() || !$('setup').hidden || !$('homev').hidden) return;
   await brief($('bdbody'));
   if (document.querySelector('dialog[open]')) return;
   store.set('brief_day', dayKey()); $('bdlg').showModal();
