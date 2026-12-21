@@ -216,19 +216,12 @@ function setup() {
   $('hunt').addEventListener('submit', e => { const f = e.target.closest('.hadd'); if (!f) return; e.preventDefault();
     const v = +f.querySelector('input').value; if (v > 0) addHunt(f.closest('.hc').dataset.t, v); });
 }
-/* the sectors tab has two parts: the sector lists (default) and the hunt center */
-let sub = store.get('secsub', 'list');
-function showSub() {
-  $('hunt').hidden = sub !== 'hunt'; $('seclist').hidden = sub === 'hunt';
-  $('secsub').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === sub));
-}
-$('secsub').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (!b) return; sub = b.dataset.v; store.set('secsub', sub); showSub(); if (sub === 'hunt') X.sec(); });
-X.huntOpen = () => { sub = 'hunt'; store.set('secsub', sub); location.hash = 'sectors'; };
-document.addEventListener('click', e => { if (e.target.closest('[data-hopen]')) { sub = 'hunt'; store.set('secsub', sub); if (location.hash === '#sectors') X.sec(); } }, true);
+/* home shortcut: open the sectors tab and scroll to the hunt center */
+let goHunt = false;
+document.addEventListener('click', e => { if (e.target.closest('[data-hopen]')) { goHunt = true; if (location.hash === '#sectors') X.sec(); } }, true);
 X.sec = async () => {
-  showSub();
-  if (sub !== 'hunt') return;
   setup(); drawHunt(); draw();
+  if (goHunt) { goHunt = false; setTimeout(() => $('hunt').scrollIntoView({behavior: 'smooth', block: 'start'}), 120); }
   await loadScan();
   for (let i = 0; i < 20 && !OT.FUND; i++) await new Promise(r => setTimeout(r, 300));
   build(); draw(); drawHunt(); checkHunt();
