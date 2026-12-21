@@ -82,19 +82,43 @@ def nth(series, k):
     return vals[k]["reportedValue"]["raw"] if len(vals) > k else None
 
 
+# ordinary shares represented by one US-listed ADS (Yahoo reports ordinary share counts)
+ADS = {"BABA": 8, "JD": 2, "PDD": 4, "BIDU": 8, "NTES": 5, "TME": 2, "LI": 2, "HSBC": 5, "BHP": 2, "PBR": 2,
+       "TSM": 5, "TM": 10, "HMC": 3, "SNY": 0.5, "GSK": 2, "SHEL": 2, "BP": 6, "DEO": 4}
+FX = {"USD": 1.0}
+
+
+def fx(cur):
+    """USD per one unit of the reporting currency, from Yahoo's FX chart."""
+    if cur not in FX:
+        r = get(f"https://query1.finance.yahoo.com/v8/finance/chart/{cur}USD=X?range=5d&interval=1d")["chart"]["result"][0]
+        FX[cur] = r["meta"]["regularMarketPrice"]
+    return FX[cur]
+
+
 def fund(t):
     d = get(f"https://query1.finance.yahoo.com/ws/fundamentals-timeseries/v1/finance/timeseries/{ysym(t)}"
             f"?type={TY}&period1=1600000000&period2=1900000000")
     o = {r["meta"]["type"][0]: r.get(r["meta"]["type"][0]) for r in d["timeseries"]["result"]}
     pick = lambda k: latest(o.get("quarterly" + k)) or latest(o.get("annual" + k))
+    cur = next((x.get("currencyCode") for v in o.values() for x in (v or []) if x and x.get("currencyCode")), "USD")
+    rate = fx(cur)
     sh = pick("OrdinarySharesNumber")
+    if sh and t in ADS:
+        sh /= ADS[t]
     if t == "BRK.B" and sh and sh < 1e8:
         sh *= 1500  # class A count -> B equivalents
-    return {"debt": pick("TotalDebt"), "cash": pick("CashCashEquivalentsAndShortTermInvestments"), "shares": sh,
+    m = lambda v: v * rate if v is not None else None
+    out = {"debt": pick("TotalDebt"), "cash": pick("CashCashEquivalentsAndShortTermInvestments"), "shares": sh,
             "rec": pick("AccountsReceivable"), "inv": pick("Inventory"),
             "intr": latest(o.get("annualInterestIncome")), "rev": latest(o.get("annualOperatingRevenue")),
             "ni": latest(o.get("annualNetIncome")),
             "rev1": nth(o.get("annualOperatingRevenue"), 1), "ni1": nth(o.get("annualNetIncome"), 1)}
+    for k in ("debt", "cash", "rec", "inv", "intr", "rev", "ni", "rev1", "ni1"):
+        out[k] = m(out[k])
+    if cur != "USD":
+        out["fx"] = cur
+    return out
 
 
 def scan():

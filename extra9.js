@@ -64,3 +64,4 @@ X.co = sym => { pCo?.(sym); drawAbout(sym); };
 X.about = drawAbout;
 loadAbout();
 }
+addEventListener('hashchange', () => { const b = document.getElementById('about'), h = decodeURIComponent(location.hash.slice(1)).toUpperCase(); if (b && b.dataset.s !== h) b.hidden = true; });
