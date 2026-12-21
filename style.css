@@ -496,3 +496,16 @@ html[data-fs=l]{zoom:1.12}
 .mkt{white-space:nowrap}
 @media (max-width:480px){.mkt .mk1{display:none}}
 .pcal{margin:16px 0}.pcal h3{margin:0 0 12px}
+
+/* about the company */
+.about{margin-top:16px}
+.abh{display:flex;align-items:center;gap:12px;margin-bottom:10px}
+.abh img,.abi{width:40px;height:40px;border-radius:10px;flex:none;background:#fff;object-fit:contain;padding:4px}
+.abi{display:grid;place-items:center;font-size:22px;background:var(--bg2)}
+.abh h3{margin:0;font-size:17px}.abh small{color:var(--mut,#9aa)}
+.abd{font-size:16px;line-height:1.9;margin:0 0 14px}
+.abf{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px;margin:0 0 12px}
+.abf>div{border:1px solid var(--line);border-radius:10px;padding:8px 10px;min-width:0}
+.abf dt{font-size:12px;opacity:.7;margin-bottom:3px}.abf dd{margin:0;font-weight:600;overflow-wrap:anywhere}
+.abf a{color:inherit;text-decoration:underline}
+@media(max-width:480px){.abf{grid-template-columns:1fr 1fr}.abd{font-size:15px}}
