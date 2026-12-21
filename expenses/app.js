@@ -1,4 +1,4 @@
-/* مصاريفي: التطبيق */
+/* كشف عمر: التطبيق */
 (function () {
   'use strict';
   var P = window.SmsParser;
@@ -443,7 +443,7 @@
     var body = function () { var f = {}; f[FILE] = { content: JSON.stringify(D) }; return f; };
     var p;
     if (!S.gist) {
-      p = gh('/gists', { method: 'POST', body: JSON.stringify({ description: 'مصاريفي - مزامنة خاصة', public: false, files: body() }) }, S.token)
+      p = gh('/gists', { method: 'POST', body: JSON.stringify({ description: 'كشف عمر - مزامنة خاصة', public: false, files: body() }) }, S.token)
         .then(function (g) { S.gist = g.id; setSyncCfg(S); $('#gistId').value = g.id; });
     } else {
       p = gh('/gists/' + S.gist, {}, S.token).then(function (g) {
