@@ -43,18 +43,26 @@ def funds():
 
 
 def quotes():
-    q = {}
-    for t in funds():
+    """Latest price and previous close for every company and fund (Yahoo spark, 20 symbols per call)."""
+    q, syms = {}, tickers() + funds()
+    back = {ysym(t): t for t in syms}
+    for i in range(0, len(syms), 20):
+        part = [ysym(t) for t in syms[i:i + 20]]
         try:
-            m = get(f"https://query1.finance.yahoo.com/v8/finance/chart/{t}?range=1d&interval=5m")["chart"]["result"][0]["meta"]
-            q[t] = [m["regularMarketPrice"], m.get("chartPreviousClose") or m.get("previousClose"), m.get("regularMarketTime")]
+            res = get("https://query1.finance.yahoo.com/v7/finance/spark?symbols=" + ",".join(part) + "&range=1d&interval=1d")["spark"]["result"]
+            for r in res:
+                m = (r.get("response") or [{}])[0].get("meta") or {}
+                t, c = back.get(r["symbol"]), m.get("regularMarketPrice")
+                pc = m.get("chartPreviousClose") or m.get("previousClose")
+                if t and c and pc:
+                    q[t] = [c, pc, m.get("regularMarketTime")]
         except Exception as e:
-            print("FAILED", t, e, file=sys.stderr)
-        time.sleep(0.2)
-    if len(q) < len(funds()) // 2:
-        sys.exit(f"only {len(q)} fund quotes, keeping old file")
+            print("FAILED", part[:3], e, file=sys.stderr)
+        time.sleep(0.3)
+    if len(q) < len(syms) // 2:
+        sys.exit(f"only {len(q)} quotes, keeping old file")
     json.dump({"updated": int(time.time()), "q": q}, open(os.path.join(ROOT, "data", "q.json"), "w"), separators=(",", ":"))
-    print("fund quotes", len(q))
+    print("quotes", len(q), "of", len(syms))
 
 
 BENCH = {"SPY": "SPY", "QQQ": "QQQ", "DIA": "DIA", "GLD": "GLD"}

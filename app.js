@@ -70,6 +70,7 @@ $('chkey').addEventListener('click', () => { $('dlg').close(); showSetup(); $('k
 
 /* ---------- watchlist ---------- */
 function drawTick() {
+  wsSync();
   $('tick').innerHTML = watch.map(s => {
     const q = quotes[s], p = q?.dp;
     return `<button data-s="${esc(s)}" aria-pressed="${s === cur}"><b>${esc(arName(s, s))}</b><small class="n ${p >= 0 ? 'up' : 'dn'}">${esc(s)} ${q ? '$' + f2(q.c) + ' ' + sign(p) : ''}</small></button>`;
@@ -151,21 +152,38 @@ function priceUpdate(p, q) {
   ticks.push([Date.now(), p]); if (ticks.length > 2000) ticks.shift();
   if (rngSel === 'live' || ticks.length < 2) drawChart();
 }
+let wsSubs = new Set(), wsDraw = null;
+function wsSync() {
+  if (!ws || ws.readyState !== 1) return;
+  const want = new Set([cur, ...watch, ...port.map(h => h.s)].filter(s => s && !FUNDS[s]).slice(0, 50));
+  for (const s of wsSubs) if (!want.has(s)) ws.send(JSON.stringify({type: 'unsubscribe', symbol: s}));
+  for (const s of want) if (!wsSubs.has(s)) ws.send(JSON.stringify({type: 'subscribe', symbol: s}));
+  wsSubs = want;
+}
+function liveRedraw() {
+  if (wsDraw) return;
+  wsDraw = setTimeout(() => { wsDraw = null; drawTick(); if (!$('pfv').hidden) drawPf(); if (!$('secv').hidden) drawList(); window.OTX?.favUI?.(); }, 3000);
+}
 function openWS(sym) {
   try {
-    if (ws && ws.readyState === 1 && wsSym) ws.send(JSON.stringify({type: 'unsubscribe', symbol: wsSym}));
     wsSym = sym;
     if (!ws || ws.readyState > 1) {
       ws = new WebSocket('wss://ws.finnhub.io?token=' + encodeURIComponent(KEY));
-      ws.onopen = () => wsSym && ws.send(JSON.stringify({type: 'subscribe', symbol: wsSym}));
+      ws.onopen = () => { wsSubs = new Set(); wsSync(); };
       ws.onmessage = m => {
         const d = JSON.parse(m.data);
         if (d.type !== 'trade') return;
-        const t = d.data.filter(x => x.s === cur).pop();
-        if (t) { $('live').hidden = false; priceUpdate(t.p); }
+        const last = {};
+        for (const x of d.data) last[x.s] = x.p;
+        for (const [s, p] of Object.entries(last)) {
+          const q = quotes[s];
+          if (q) { q.c = p; if (q.pc) { q.d = p - q.pc; q.dp = (p / q.pc - 1) * 100; } q._t = Date.now(); q._fb = 0; }
+        }
+        if (cur in last) { $('live').hidden = false; priceUpdate(last[cur]); }
+        liveRedraw();
       };
-      ws.onclose = () => { $('live').hidden = true; setTimeout(() => cur && document.visibilityState === 'visible' && openWS(cur), 5000); };
-    } else if (ws.readyState === 1) ws.send(JSON.stringify({type: 'subscribe', symbol: sym}));
+      ws.onclose = () => { $('live').hidden = true; wsSubs = new Set(); setTimeout(() => KEY && document.visibilityState === 'visible' && (!ws || ws.readyState > 1) && openWS(cur), 5000); };
+    } else wsSync();
   } catch {}
 }
 
@@ -339,12 +357,12 @@ setInterval(() => { if (document.visibilityState === 'visible') mktLabel(); }, 3
 
 function start() {
   $('setup').hidden = true;
-  route(); market(); pollWatch();
+  route(); market(); pollWatch(); openWS(cur);
   clearInterval(pollT); pollT = setInterval(() => { if (document.visibilityState === 'visible') { pollWatch(); } }, 30000);
   setInterval(market, 300000);
 }
 addEventListener('hashchange', () => { $('res').hidden = true; $('q').value = ''; if (KEY) route(); });
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && cur && KEY) { pollWatch(); if (!ws || ws.readyState > 1) openWS(cur); } });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && KEY) { pollWatch(); loadQF().then(applyQF); if (!ws || ws.readyState > 1) openWS(cur); } });
 
 /* ---------- views & sectors ---------- */
 const VIEWS = {home: 'homev', co: 'app', nw: 'nwv', sec: 'secv', map: 'mapv', pf: 'pfv', pp: 'ppv', ai: 'aiv'};
@@ -480,19 +498,27 @@ const PAL = ['#8fd3ff', '#ff5c8a', '#5fe3a1', '#f5c451', '#b79cff', '#ff9f5a', '
 const fq = v => Number(v).toLocaleString('en-US', {maximumFractionDigits: 4});
 $('tickers').innerHTML = [...Object.entries(CO).map(([t, c]) => [t, c.n]), ...Object.entries(FUNDS).map(([t, f]) => [t, f[0]])].map(([t, n]) => `<option value="${esc(t)}">${esc(n)}</option>`).join('');
 function savePort() { store.set('port', port); }
-/* funds Finnhub's free plan doesn't quote: prices from data/q.json (Yahoo, every 15 min in market hours), else the last daily close */
+/* prices for every company and fund from data/q.json (Yahoo, refreshed every few minutes in market hours), else the last daily close.
+   Finnhub quotes and live trades replace them as they arrive. */
 let QF = null;
 async function loadQF() { try { const r = await fetch('data/q.json', {cache: 'no-cache'}); if (r.ok) QF = await r.json(); } catch {} }
 function fbQuote(s) {
   const a = QF?.q?.[s], f = FUND?.f?.[s], c = a?.[0] || f?.close, pc = a ? a[1] : f?.prev;
   if (!c) return false;
-  if (quotes[s] && !quotes[s]._fb) return true;
-  quotes[s] = {c, pc, d: pc ? c - pc : 0, dp: pc ? (c / pc - 1) * 100 : 0, t: a?.[2] || 0, _t: Date.now(), _fb: 1};
+  const t = (a?.[2] || 0) * 1000, o = quotes[s];
+  if (o && !o._fb && (o._t || 0) >= t) return false;
+  quotes[s] = {c, pc, d: pc ? c - pc : 0, dp: pc ? (c / pc - 1) * 100 : 0, t: a?.[2] || 0, _t: t, _fb: 1};
   return true;
 }
-const applyQF = () => { let n = 0; for (const h of port) if (FUNDS[h.s] && (!quotes[h.s] || quotes[h.s]._fb)) n += fbQuote(h.s); if (n && !$('pfv').hidden) drawPf(); };
+const applyQF = () => {
+  let n = 0;
+  for (const s of new Set([...Object.keys(QF?.q || {}), ...port.map(h => h.s)])) n += fbQuote(s);
+  if (!n) return;
+  drawTick(); if (!$('pfv').hidden) drawPf(); if (!$('secv').hidden) drawList(); if (!$('mapv').hidden) window.OTX?.mapDraw?.(); window.OTX?.favUI?.();
+};
 loadQF().then(applyQF);
-setInterval(() => { if (document.visibilityState === 'visible' && port.some(h => FUNDS[h.s])) loadQF().then(applyQF); }, 300e3);
+setInterval(() => { if (document.visibilityState === 'visible') loadQF().then(applyQF); }, 120e3);
+setInterval(() => { if (document.visibilityState === 'visible' && !$('secv').hidden && mktOpen !== false) loadSector(); }, 60e3);
 async function pollPort() {
   for (const h of port) {
     if (quotes[h.s] && Date.now() - (quotes[h.s]._t || 0) < (quotes[h.s]._fb ? 300e3 : 30e3)) continue;

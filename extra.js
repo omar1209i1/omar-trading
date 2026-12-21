@@ -83,8 +83,9 @@ function drawMap() {
   box.innerHTML = html;
   if (tipS && !$('hmtip').hidden) box.querySelector(`.ht[data-s="${CSS.escape(tipS)}"]`)?.classList.add('sel');
   const n = Object.keys(CO).filter(t => OT.quotes[t]).length;
-  $('mapnote').textContent = OT.FUND ? `الألوان من آخر يوم تداول (${dstrY(OT.FUND.f.AAPL?.day || today())})، وتتحدث لحظياً للشركات اللي وصلت أسعارها (${n} من ${Object.keys(CO).length}).` : '';
+  $('mapnote').textContent = OT.FUND ? (n ? `الألوان من أسعار السوق وتتحدث كل دقيقتين تقريباً (${n} من ${Object.keys(CO).length} شركة)، والشركات الكبيرة تتحدث أسرع.` : `الألوان من آخر يوم تداول (${dstrY(OT.FUND.f.AAPL?.day || today())}).`) : '';
 }
+OTX.mapDraw = () => { if (OT.FUND) drawMap(); };
 OTX.map = async function () {
   if (!$('mapf').children[1]) $('mapf').innerHTML += Object.keys(SECTORS).map(s => `<button data-m="${esc(s)}" aria-pressed="false">${esc(s)}</button>`).join('');
   if (!OT.FUND) { $('hm').innerHTML = OT.SK.block(6); return; }
