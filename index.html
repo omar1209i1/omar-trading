@@ -14,7 +14,7 @@
 <link rel="icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;600;700&family=Hanken+Grotesk:wght@300;500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=202612211251">
+<link rel="stylesheet" href="style.css?v=202612211322">
 </head>
 <body>
 <header class="band"><div class="wrap">
@@ -322,6 +322,18 @@
   <p class="sub">مفتاح Finnhub محفوظ في هذا الجهاز.</p>
   <label class="nmlab">اسمك (للترحيب في ملخص الصباح)<input id="uname" autocomplete="given-name" placeholder="اكتب اسمك"></label>
   <p class="sub" id="clst"></p>
+  <div class="setg">
+    <h3>العرض</h3>
+    <div class="setr"><span>حجم الخط</span><div class="seg" id="fsz" role="group" aria-label="حجم الخط"><button data-f="s" aria-pressed="false">صغير</button><button data-f="m" aria-pressed="true">متوسط</button><button data-f="l" aria-pressed="false">كبير</button></div></div>
+    <div class="setr"><span>عرض المبالغ</span><div class="seg" id="ccys" role="group" aria-label="العملة"><button data-c="USD" aria-pressed="true">دولار $</button><button data-c="SAR" aria-pressed="false">ريال ر.س</button></div></div>
+    <p class="sub">قيمة المحفظة والأرباح والزكاة والتطهير والتوزيعات تنعرض بالعملة اللي تختارها. أسعار الأسهم تبقى بالدولار.</p>
+  </div>
+  <div class="setg">
+    <h3>الذكاء الاصطناعي</h3>
+    <div class="setr"><span>حد الصرف الشهري</span><select id="ailim" aria-label="حد الصرف الشهري"><option value="0">بدون حد</option><option value="0.25">25 سنت</option><option value="0.5">50 سنت</option><option value="1">1 دولار</option><option value="2">2 دولار</option><option value="5">5 دولار</option></select></div>
+    <div class="balbar limbar"><i id="limbar"></i></div>
+    <p class="sub" id="limst"></p>
+  </div>
   <div class="dbtn">
     <button id="chkey" class="ghost">تغيير مفتاح Finnhub</button>
     <button id="clkey" class="ghost">مفتاح المحلل الذكي</button>
@@ -348,7 +360,7 @@
   <div class="dbtn"><button class="ghost" id="shclose">إغلاق</button><a class="pri btnlink" id="shdl" download="omar-trading.png">تحميل</a><button class="pri" id="shshare" hidden>مشاركة</button></div>
 </dialog>
 
-<script>window.OTV = '202612211251';
+<script>window.OTV = '202612211322';
 /* if the phone kept old files, fetch the new version once and reload */
 (function () {
   const chk = () => fetch('version.json?t=' + Date.now(), {cache: 'no-store'}).then(r => r.json()).then(async d => {
@@ -369,14 +381,15 @@
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && Date.now() - last > 600e3) { last = Date.now(); chk(); } });
 })();
 </script>
-<script src="companies.js?v=202612211251"></script>
-<script src="app.js?v=202612211251"></script>
-<script src="extra.js?v=202612211251"></script>
-<script src="extra2.js?v=202612211251"></script>
-<script src="extra3.js?v=202612211251"></script>
-<script src="extra4.js?v=202612211251"></script>
-<script src="extra5.js?v=202612211251"></script>
-<script src="extra6.js?v=202612211251"></script>
-<script src="extra7.js?v=202612211251"></script>
+<script src="companies.js?v=202612211322"></script>
+<script src="app.js?v=202612211322"></script>
+<script src="extra.js?v=202612211322"></script>
+<script src="extra2.js?v=202612211322"></script>
+<script src="extra3.js?v=202612211322"></script>
+<script src="extra4.js?v=202612211322"></script>
+<script src="extra5.js?v=202612211322"></script>
+<script src="extra6.js?v=202612211322"></script>
+<script src="extra7.js?v=202612211322"></script>
+<script src="extra8.js?v=202612211322"></script>
 </body>
 </html>

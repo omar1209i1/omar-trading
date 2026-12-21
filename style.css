@@ -478,3 +478,12 @@ input,textarea,.aiform textarea{background:rgba(6,24,44,.55);border-color:var(--
 }
 .idt>.idb{flex:none}
 @media (max-width:560px){.idt{flex-wrap:wrap}.idt>.idb{flex-basis:100%;justify-content:flex-start;margin:0}.idt>div:not(.idb){min-width:0}}
+
+/* ===== settings ===== */
+html[data-fs=s]{zoom:.9}
+html[data-fs=l]{zoom:1.12}
+.setg{margin:14px 0;padding:12px 0 0;border-top:1px solid var(--gline,var(--line))}
+.setg h3{margin:0 0 10px;font-size:1rem;color:var(--sky)}
+.setr{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin:8px 0}
+.setr select{padding:8px 10px;border-radius:10px;background:rgba(10,37,64,.6);color:var(--ink);border:1px solid var(--line)}
+.limbar{margin:8px 0}

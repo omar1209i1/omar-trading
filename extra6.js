@@ -126,11 +126,11 @@ function purify() {
   const done = paid[yr] || 0, left = Math.max(0, tot - done);
   puTot = tot;
   el.innerHTML = `<h4>🧾 سجل التطهير التلقائي ${yr}</h4>
-  <div class="pfsum mini"><div><small>المتراكم هذه السنة</small><b class="n">${X.usd(tot)}</b><small class="n">${X.sar(tot * 3.75)}</small></div><div><small>${done ? 'باقي عليك' : 'لم تطهّر بعد'}</small><b class="n ${left > 0.01 ? '' : 'up'}">${X.usd(left)}</b><small class="n">${X.sar(left * 3.75)}</small></div></div>
+  <div class="pfsum mini"><div><small>المتراكم هذه السنة</small><b class="n">${OT.money(tot)}</b><small class="n">${OT.money2(tot)}</small></div><div><small>${done ? 'باقي عليك' : 'لم تطهّر بعد'}</small><b class="n ${left > 0.01 ? '' : 'up'}">${OT.money(left)}</b><small class="n">${OT.money2(left)}</small></div></div>
   ${ev.length ? `<ul class="pul">${ev.map(e => `<li${e.acc ? ' class="acc"' : ''}><span class="dt">${e.acc ? 'حتى اليوم' : esc(X.dstr(e.d))}</span><b>${e.acc ? 'متراكم من آخر توزيع' : esc(OT.arName(e.s, e.s))}</b>${e.acc
     ? `<small>${e.acc.map(t => esc(OT.arName(t, t))).join('، ')}</small>`
-    : `<small>استلمت توزيع <span class="n">${X.usd(e.cash)}</span></small>`}<span class="n pu">طهّر <b>${X.usd(e.pu)}</b></span></li>`).join('')}</ul>` : '<p class="sub">لا يوجد مبلغ تطهير لأسهمك هذه السنة حسب البيانات المتوفرة.</p>'}
-  <div class="dbtn">${left > 0.01 ? `<button class="pri sm" id="pudone">✓ طهّرت ${X.usd(left)}</button>` : ''}${done ? '<button class="ghost sm" id="pureset">تصفير</button>' : ''}</div>
+    : `<small>استلمت توزيع <span class="n">${OT.money(e.cash)}</span></small>`}<span class="n pu">طهّر <b>${OT.money(e.pu)}</b></span></li>`).join('')}</ul>` : '<p class="sub">لا يوجد مبلغ تطهير لأسهمك هذه السنة حسب البيانات المتوفرة.</p>'}
+  <div class="dbtn">${left > 0.01 ? `<button class="pri sm" id="pudone">✓ طهّرت ${OT.money(left)}</button>` : ''}${done ? '<button class="ghost sm" id="pureset">تصفير</button>' : ''}</div>
   <details class="pud"${unk ? ' open' : ''}><summary>📅 تواريخ شراء أسهمك${unk ? ` <small class="nr">${unk} بدون تاريخ، حطها هنا</small>` : ''}</summary>
     <p class="sub">التطهير يُحسب من تاريخ شرائك. الأسهم اللي بدون تاريخ تُحسب من أول السنة.</p>
     <div class="pdl">${port.filter(h => !FUNDS[h.s] && ACT[h.s]?.[0] !== 'x').map(h => `<label><span>${esc(OT.arName(h.s, h.s))}</span><input type="date" data-pd="${esc(h.s)}" value="${pdate[h.s] ? dIn(pdate[h.s]) : ''}" max="${dIn(t0)}"></label>`).join('')}</div>

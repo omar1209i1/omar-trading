@@ -292,30 +292,32 @@ $('nwsum').addEventListener('click', async () => {
 /* ================= daily brief ================= */
 async function briefInfo() {
   const st = pfStats(), mine = [...X.mine()], t0 = X.today();
-  const mv = mine.map(s => ({s, dp: OT.quotes[s]?.dp})).filter(x => x.dp != null).sort((a, b) => b.dp - a.dp);
+  /* best / worst today: your holdings only; the watchlist is used (and named so) only when the portfolio has fewer than 2 stocks */
+  const held = [...new Set(OT.port.map(h => h.s))], mvOwn = held.length > 1;
+  const mv = (mvOwn ? held : OT.watch || []).map(s => ({s, dp: OT.quotes[s]?.dp})).filter(x => x.dp != null).sort((a, b) => b.dp - a.dp);
   let earn = [];
   try { earn = (await X.earnList()).filter(x => mine.includes(x.s) && x.d >= t0 && x.d - t0 <= 7).sort((a, b) => a.d - b.d); } catch {}
   const divs = OT.port.map(h => ({s: h.s, q: h.q, d: X.divInfo(h.s)})).filter(x => x.d && x.d.next - t0 <= 7);
-  return {st, mv, earn, divs};
+  return {st, mv, mvOwn, earn, divs};
 }
 async function brief(el) {
-  const {st, mv, earn, divs} = await briefInfo(), cls = v => v >= 0 ? 'up' : 'dn', nm = s => esc(OT.arName(s, s));
+  const {st, mv, mvOwn, earn, divs} = await briefInfo(), cls = v => v >= 0 ? 'up' : 'dn', nm = s => esc(OT.arName(s, s));
   const L = [X.occ?.(), X.zakatLine?.()].filter(Boolean).map(t => `<li>${t}</li>`);
   L.push(`<li>🏛️ ${OT.mktOpen ? 'السوق الأمريكي مفتوح الآن.' : esc(OT.closedNote())}</li>`);
-  if (st.rows.length) L.push(`<li>💼 قيمة محفظتك <b class="n money">$${f2(st.tv)}</b>، تغير اليوم <b class="n ${cls(st.td)}">${sign(st.dayp)}</b> بقيمة <span class="n money">${st.td >= 0 ? '+' : '-'}$${f2(Math.abs(st.td))}</span>، والعائد الكلي <b class="n ${cls(st.ret)}">${sign(st.ret)}</b>.</li>`);
+  if (st.rows.length) L.push(`<li>💼 قيمة محفظتك <b class="n money">${OT.money(st.tv)}</b>، تغير اليوم <b class="n ${cls(st.td)}">${sign(st.dayp)}</b> بقيمة <span class="n money">${OT.money(st.td, true)}</span>، والعائد الكلي <b class="n ${cls(st.ret)}">${sign(st.ret)}</b>.</li>`);
   else L.push('<li>💼 محفظتك فاضية. أضف أسهمك من تبويب "محفظتي" عشان يصير الملخص عنك.</li>');
-  if (mv.length > 1) L.push(`<li>🚀 الأفضل من أسهمك: ${nm(mv[0].s)} <b class="n ${cls(mv[0].dp)}">${sign(mv[0].dp)}</b>، والأضعف: ${nm(mv[mv.length - 1].s)} <b class="n ${cls(mv[mv.length - 1].dp)}">${sign(mv[mv.length - 1].dp)}</b>.</li>`);
+  if (mv.length > 1) L.push(`<li>🚀 الأفضل ${mvOwn ? 'من أسهمك' : 'في قائمة متابعتك'}: ${nm(mv[0].s)} <b class="n ${cls(mv[0].dp)}">${sign(mv[0].dp)}</b>، والأضعف: ${nm(mv[mv.length - 1].s)} <b class="n ${cls(mv[mv.length - 1].dp)}">${sign(mv[mv.length - 1].dp)}</b>.</li>`);
   if (earn.length) L.push(`<li>📢 إعلانات أرباح خلال أسبوع: ${earn.map(x => `${nm(x.s)} (${esc(X.dstr(x.d))})`).join('، ')}.</li>`);
   if (divs.length) L.push(`<li>💵 توزيعات متوقعة خلال أسبوع: ${divs.map(x => `${nm(x.s)} <span class="n money">$${f2(x.d.amt * x.q)}</span> (${esc(X.dstr(x.d.next))})`).join('، ')}.</li>`);
   el.innerHTML = `<h3>${greet()}</h3><p class="sub">${esc(new Date().toLocaleDateString('ar-u-nu-latn', {weekday: 'long', day: 'numeric', month: 'long'}))}${name() ? '' : ' · <button class="lnk" data-nm>اكتب اسمك عشان أرحّب فيك</button>'}</p>
     <ul class="bl">${L.join('')}</ul>
     ${X.clKey() ? '<button class="ghost" data-ai>✨ اكتب لي ملخص اليوم بالذكاء</button><div class="bai"></div>' : ''}`;
-  el._info = {st, mv, earn, divs};
+  el._info = {st, mv, mvOwn, earn, divs};
 }
 document.addEventListener('click', async e => {
   if (e.target.closest('[data-nm]')) { $('bdlg').open && $('bdlg').close(); $('dlg').showModal(); $('uname').focus(); return; }
   const b = e.target.closest('[data-ai]'); if (!b) return;
-  const el = b.parentElement, out = el.querySelector('.bai'), {st, mv, earn, divs} = el._info || {};
+  const el = b.parentElement, out = el.querySelector('.bai'), {st, mv, mvOwn, earn, divs} = el._info || {};
   b.disabled = true; out.className = 'bai msg ai'; out.innerHTML = '<p class="think">أجهّز لك ملخص اليوم…</p>';
   let heads = [];
   try { heads = (await loadNews('mine')).slice(0, 12).map(x => `[${x.sym}] ${x.h}`); } catch {}
@@ -323,7 +325,7 @@ document.addEventListener('click', async e => {
     `الاسم: ${name() || 'غير معروف'}`, `الوقت: ${new Date().toLocaleString('en-GB')}`,
     OT.mktOpen ? 'السوق مفتوح' : OT.closedNote(),
     st?.rows.length ? `المحفظة: العائد الكلي ${sign(st.ret)}، تغير اليوم ${sign(st.dayp)}. المراكز (السهم، الوزن، العائد): ${st.rows.map(r => `${r.s} ${(r.v / st.tv * 100).toFixed(0)}% ${sign(r.ret)}`).join('؛ ')}` : 'المحفظة فاضية',
-    mv?.length ? 'تغير أسهم المتابعة اليوم: ' + mv.map(x => `${x.s} ${sign(x.dp)}`).join('، ') : '',
+    mv?.length ? (mvOwn ? 'تغير أسهم محفظته اليوم: ' : 'تغير أسهم قائمة متابعته (ليست في محفظته) اليوم: ') + mv.map(x => `${x.s} ${sign(x.dp)}`).join('، ') : '',
     earn?.length ? 'إعلانات أرباح قريبة: ' + earn.map(x => `${x.s} ${X.dstr(x.d)}`).join('، ') : '',
     divs?.length ? 'توزيعات قريبة: ' + divs.map(x => `${x.s} ${X.dstr(x.d.next)}`).join('، ') : '',
     heads.length ? 'آخر العناوين:\n' + heads.join('\n') : '',

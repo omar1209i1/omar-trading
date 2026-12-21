@@ -108,12 +108,12 @@ async function showReport(auto) {
   if (!r) { if (!auto) { $('mbody').innerHTML = '<h3>تقرير الشهر</h3><p class="sub">أضف أسهم لمحفظتك عشان يطلع لك التقرير.</p>'; $('mdlg').showModal(); } return false; }
   const beat = r.spy != null ? r.ret - r.spy : null, nm = s => esc(OT.arName(s, s));
   $('mbody').innerHTML = `<h3>📅 تقرير شهر ${esc(r.title)}</h3>${name() ? `<p class="sub">يا ${esc(name())}، هذا ملخص محفظتك الشهر اللي فات.</p>` : ''}
-    <div class="pfsum mini"><div><small>أداء محفظتك</small><b class="n ${cls(r.ret)}">${sign(r.ret)}</b><small class="n money">${r.pl >= 0 ? '+' : '-'}$${f2(Math.abs(r.pl))}</small></div>
+    <div class="pfsum mini"><div><small>أداء محفظتك</small><b class="n ${cls(r.ret)}">${sign(r.ret)}</b><small class="n money">${OT.money(r.pl, true)}</small></div>
     ${r.spy != null ? `<div><small>السوق (S&P 500)</small><b class="n ${cls(r.spy)}">${sign(r.spy)}</b></div>` : ''}</div>
     <ul class="bl">
       ${beat != null ? `<li>${beat >= 0 ? `👏 تفوقت على السوق بفارق <b class="n up">${sign(beat)}</b>` : `📉 السوق تفوق عليك بفارق <b class="n dn">${sign(-beat).replace('+', '')}</b>. ما يعني إنك غلطان، الحكم على سنة أو أكثر.`}</li>` : ''}
       ${r.n > 1 ? `<li>🚀 أفضل سهم: ${nm(r.best.s)} <b class="n ${cls(r.best.r)}">${sign(r.best.r)}</b></li><li>🔻 أضعف سهم: ${nm(r.worst.s)} <b class="n ${cls(r.worst.r)}">${sign(r.worst.r)}</b></li>` : ''}
-      ${r.div ? `<li>💵 توزيعات استحقت لك تقريباً: <b class="n money">$${f2(r.div)}</b></li>` : ''}
+      ${r.div ? `<li>💵 توزيعات استحقت لك تقريباً: <b class="n money">${OT.money(r.div)}</b></li>` : ''}
     </ul><p class="sub">محسوب على كمياتك الحالية وأسعار الإغلاق، ولا يشمل الأسهم اللي ما لها سعر في بداية الشهر.</p>`;
   $('mdlg').showModal(); return true;
 }

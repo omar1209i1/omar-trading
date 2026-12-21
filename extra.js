@@ -155,9 +155,9 @@ OTX.pf = function () {
     const bad = ACT[h.s]?.[0] === 'x';
     const pu = !bad && f && f.shares && f.intr ? h.q * f.intr / f.shares : null;
     if (z != null) zt += z; if (pu != null) pt += pu;
-    rows += `<tr><td class="nm"><b>${esc(OT.arName(h.s, h.s))}</b><small class="n">${esc(h.s)}</small></td><td data-l="الزكاة"><span class="n">${z != null ? usd(z) + zn : '…'}</span></td><td data-l="التطهير">${bad ? '<small>غير متوافق أصلاً</small>' : `<span class="n">${pu != null ? usd(pu) : '—'}</span>`}</td></tr>`;
+    rows += `<tr><td class="nm"><b>${esc(OT.arName(h.s, h.s))}</b><small class="n">${esc(h.s)}</small></td><td data-l="الزكاة"><span class="n">${z != null ? OT.money(z) + zn : '…'}</span></td><td data-l="التطهير">${bad ? '<small>غير متوافق أصلاً</small>' : `<span class="n">${pu != null ? OT.money(pu) : '—'}</span>`}</td></tr>`;
   }
-  $('zout').innerHTML = `<div class="pfsum mini"><div><small>الزكاة التقديرية</small><b class="n">${usd(zt)}</b><small class="n">${sar(zt * SAR)}</small></div><div><small>مبلغ التطهير السنوي</small><b class="n">${usd(pt)}</b><small class="n">${sar(pt * SAR)}</small></div></div>
+  $('zout').innerHTML = `<div class="pfsum mini"><div><small>الزكاة التقديرية</small><b class="n">${OT.money(zt)}</b><small class="n">${OT.money2(zt)}</small></div><div><small>مبلغ التطهير السنوي</small><b class="n">${OT.money(pt)}</b><small class="n">${OT.money2(pt)}</small></div></div>
   <div class="scroll"><table class="pt zt"><thead><tr><th>السهم</th><th>الزكاة</th><th>التطهير</th></tr></thead><tbody>${rows}</tbody></table></div>
   <p class="sub">${zmode === 'trade'
     ? 'نية المضاربة: الزكاة 2.5% من القيمة السوقية للأسهم يوم وجوب الزكاة.'
@@ -167,8 +167,8 @@ OTX.pf = function () {
 
   const dv = port.map(h => ({h, d: divInfo(h.s)})).filter(x => x.d).sort((a, b) => a.d.next - b.d.next);
   const inc = dv.reduce((a, x) => a + x.d.annual * x.h.q, 0), cost = port.reduce((a, h) => a + h.q * h.c, 0);
-  $('dvout').innerHTML = dv.length ? `<div class="pfsum mini"><div><small>الدخل السنوي المتوقع</small><b class="n">${usd(inc)}</b><small class="n">${sar(inc * SAR)}</small></div><div><small>العائد على تكلفتك</small><b class="n">${cost ? (inc / cost * 100).toFixed(2) + '%' : '—'}</b><small>سنوياً</small></div></div>
-  <ul class="cal">${dv.map(({h, d}) => `<li><span class="dt">${esc(dstr(d.next))}</span><b>${esc(OT.arName(h.s, h.s))}</b><span class="n">$${d.amt} × ${fq(h.q)} = <b>${usd(d.amt * h.q)}</b></span><small>${FREQ[d.freq]} · متوقع</small></li>`).join('')}</ul>
+  $('dvout').innerHTML = dv.length ? `<div class="pfsum mini"><div><small>الدخل السنوي المتوقع</small><b class="n">${OT.money(inc)}</b><small class="n">${OT.money2(inc)}</small></div><div><small>العائد على تكلفتك</small><b class="n">${cost ? (inc / cost * 100).toFixed(2) + '%' : '—'}</b><small>سنوياً</small></div></div>
+  <ul class="cal">${dv.map(({h, d}) => `<li><span class="dt">${esc(dstr(d.next))}</span><b>${esc(OT.arName(h.s, h.s))}</b><span class="n">$${d.amt} × ${fq(h.q)} = <b>${OT.money(d.amt * h.q)}</b></span><small>${FREQ[d.freq]} · متوقع</small></li>`).join('')}</ul>
   <p class="sub">التواريخ تقديرية مبنية على نمط التوزيعات السابقة (تاريخ الاستحقاق)، والمبلغ هو آخر توزيع. ${port.length - dv.length ? (port.length - dv.length) + ' من أسهمك ما توزع أرباح منتظمة.' : ''}</p>`
     : '<p class="sub">أسهم محفظتك ما توزع أرباح منتظمة.</p>';
 };
@@ -390,10 +390,12 @@ $('ainew').addEventListener('click', () => { if (busy) return; msgs = []; lastCt
 function aiErr(e) {
   const st = e?.status, m = String(e?.message || '');
   if (e?.refusal) return 'اعتذر المحلل عن هذا الطلب. جرّب صياغة ثانية.';
+  if (e?.limit) return `وصلت حد الصرف الشهري اللي حددته (${Math.round(store.get('aiLim', 0) * 100)} سنت). تقدر ترفعه من الإعدادات، أو تنتظر الشهر الجاي.`;
   if (st === 401) { store.set('cl_key', ''); return 'مفتاح Claude غير صحيح. أدخله من جديد من الإعدادات.'; }
   return /credit|billing/i.test(m) ? 'رصيدك في Anthropic ما يكفي. اشحن الرصيد من console.anthropic.com.' : st === 429 ? 'طلبات كثيرة، انتظر شوي وحاول مرة ثانية.' : st === 529 || st >= 500 ? 'خدمة المحلل مضغوطة الآن، حاول بعد دقيقة.' : 'تعذر الاتصال بالمحلل. تحقق من الإنترنت.';
 }
 async function claude() {
+  if (overLimit()) throw Object.assign(new Error('limit'), {limit: true});
   if (!sdk) sdk = await import('./vendor/anthropic-sdk-1.17.0.mjs');
   return new sdk.Anthropic({apiKey: clKey(), dangerouslyAllowBrowser: true});
 }
@@ -408,8 +410,13 @@ function spend(fin) {
   const [pi, po] = PRICE[fin.model] || PRICE[Object.keys(PRICE).find(k => fin.model?.startsWith(k))] || [5, 25];
   const cost = ((u.input_tokens || 0) * pi + (u.cache_creation_input_tokens || 0) * pi * 1.25 + (u.cache_read_input_tokens || 0) * pi * 0.1 + (u.output_tokens || 0) * po) / 1e6;
   const b = store.get('aiBal', null) || {start: null, spent: 0, n: 0};
-  b.spent += cost; b.n++; b.last = cost; store.set('aiBal', b); drawBal();
+  b.spent += cost; b.n++; b.last = cost; store.set('aiBal', b);
+  const mo = monthSpent(); mo.spent += cost; store.set('aiMon', mo); drawBal(); window.OTX?.limUI?.();
 }
+/* monthly spending limit (set in Settings): stop asking Claude once this month's estimated cost reaches it */
+const ym = () => new Date().toISOString().slice(0, 7);
+function monthSpent() { const m = store.get('aiMon', null); return m && m.m === ym() ? m : {m: ym(), spent: 0}; }
+function overLimit() { const l = +store.get('aiLim', 0); return l > 0 && monthSpent().spent >= l; }
 function drawBal() {
   $('aibal').hidden = !clKey();
   const b = store.get('aiBal', null);
@@ -490,5 +497,5 @@ $('clkey').addEventListener('click', () => {
 });
 clStatus();
 OTX.askAI = q => { pendingQ = q; if (location.hash === '#analyst') OTX.ai(); else location.hash = 'analyst'; };
-Object.assign(OTX, {md, divInfo, earnList, clKey, once, aiErr, today, dstr, usd, sar, mine, FREQ, quote, seg, DAY});
+Object.assign(OTX, {monthSpent, overLimit, md, divInfo, earnList, clKey, once, aiErr, today, dstr, usd, sar, mine, FREQ, quote, seg, DAY});
 }

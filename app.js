@@ -113,6 +113,17 @@ $('q').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefa
 $('res').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; location.hash = b.dataset.s; $('q').value = ''; $('res').hidden = true; });
 document.addEventListener('click', e => { if (!e.target.closest('.srch')) $('res').hidden = true; });
 
+/* ---------- display currency for amounts (stock prices stay in dollars) ---------- */
+const RATE = 3.75;
+const ccy = () => store.get('ccy', 'USD');
+function money(v, sgn) {
+  const s = v < 0 ? '-' : sgn ? '+' : '', a = Math.abs(v);
+  return ccy() === 'SAR' ? sarT(s + f2(a * RATE)) : s + '$' + f2(a);
+}
+function money2(v) { const a = Math.abs(v), s = v < 0 ? '-' : ''; return ccy() === 'SAR' ? s + '$' + f2(a) : sarT(s + f2(a * RATE)); }
+/* riyal amounts read right to left like Arabic: the number (kept left-to-right with its sign) then ر.س */
+function sarT(num) { return '\u2067\u2066' + num + '\u2069 ر.س\u2069'; }
+
 function nextOpen() {
   const f = new Intl.DateTimeFormat('en-US', {timeZone: 'America/New_York', weekday: 'short', hour: 'numeric', minute: 'numeric', hourCycle: 'h23'});
   let t = Math.ceil(Date.now() / 18e5) * 18e5;
@@ -295,9 +306,36 @@ async function show(sym) {
   }
 }
 
+let mktHol = false, mktKnown = false;
 async function market() {
-  try { const m = await fh('/stock/market-status', {exchange: 'US'}); const was = mktOpen; mktOpen = !!m.isOpen; if (was !== mktOpen) { if (cur) drawChart(); window.OTX?.mkt?.(); } $('mkt').textContent = m.isOpen ? 'السوق مفتوح' : (m.holiday ? 'السوق مغلق (عطلة)' : 'السوق مغلق'); $('mkt').className = 'mkt' + (m.isOpen ? ' open' : ''); } catch {}
+  try { const m = await fh('/stock/market-status', {exchange: 'US'}); const was = mktOpen; mktOpen = !!m.isOpen; mktHol = !!m.holiday; mktKnown = true; if (was !== mktOpen) { if (cur) drawChart(); window.OTX?.mkt?.(); } mktLabel(); } catch {}
 }
+/* countdown to the open / close, with the time in Saudi Arabia */
+const nyF = new Intl.DateTimeFormat('en-US', {timeZone: 'America/New_York', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', hourCycle: 'h23'});
+function nyClose() {   // today's 4:00 pm in New York as a Date
+  const p = Object.fromEntries(nyF.formatToParts(new Date()).map(x => [x.type, x.value]));
+  const nowNY = Date.UTC(+p.year, p.month - 1, +p.day, +p.hour, +p.minute), off = nowNY - Math.floor(Date.now() / 6e4) * 6e4;
+  return new Date(Date.UTC(+p.year, p.month - 1, +p.day, 16, 0) - off);
+}
+const dur = ms => { const m = Math.max(1, Math.round(ms / 6e4)), h = Math.floor(m / 60), r = m % 60; return h ? `${h}س${r ? ' ' + r + 'د' : ''}` : `${r}د`; };
+const ksa = (d, day) => d.toLocaleString('ar-u-nu-latn', {timeZone: 'Asia/Riyadh', ...(day ? {weekday: 'long'} : {}), hour: 'numeric', minute: '2-digit'});
+function mktLabel() {
+  if (!mktKnown) return;
+  const el = $('mkt');
+  if (mktOpen) {
+    const c = nyClose(), left = c - Date.now();
+    el.textContent = left > 0 ? `السوق مفتوح · يقفل بعد ${dur(left)}` : 'السوق مفتوح';
+    el.title = `يقفل ${ksa(c)} بتوقيت السعودية`;
+  } else {
+    let n = nextOpen();
+    if (n && mktHol && n - Date.now() < 18 * 36e5) { const f = new Intl.DateTimeFormat('en-US', {timeZone: 'America/New_York', weekday: 'short'}); let t = +n + 864e5; while (/Sat|Sun/.test(f.format(new Date(t)))) t += 864e5; n = new Date(t); }
+    const left = n ? n - Date.now() : 0;
+    el.textContent = !n ? 'السوق مغلق' : left < 864e5 ? `السوق مغلق · يفتح بعد ${dur(left)}` : `السوق مغلق · يفتح ${ksa(n, 1)}`;
+    el.title = n ? `يفتح ${ksa(n, 1)} بتوقيت السعودية${mktHol ? ' (اليوم عطلة)' : ''}` : '';
+  }
+  el.className = 'mkt' + (mktOpen ? ' open' : '');
+}
+setInterval(() => { if (document.visibilityState === 'visible') mktLabel(); }, 30e3);
 
 function start() {
   $('setup').hidden = true;
@@ -472,14 +510,14 @@ function drawPf() {
     if (val != null) { tv += val; tc += cost; td += (q.d || 0) * h.q; if (FUND && sharia(h.s, p).st === 'ok') okv += val; } else missing++;
     const sc = CO[h.s]?.sec || (FUNDS[h.s] ? 'صناديق المؤشرات' : 'أخرى'); bySec[sc] = (bySec[sc] || 0) + (val ?? cost);
     const pl = val != null ? val - cost : null, plp = pl != null && cost ? pl / cost * 100 : null;
-    return `<tr><td class="nm"><b>${esc(arName(h.s, h.s))}</b><small class="n">${esc(h.s)}</small></td><td data-l="الكمية"><span class="n">${fq(h.q)}</span></td><td data-l="متوسط الشراء"><span class="n">$${f2(h.c)}</span></td><td data-l="السعر الحالي">${p ? `<span class="n">$${f2(p)}</span>` : SK.inl()}</td><td data-l="القيمة">${val != null ? `<span class="n">$${f2(val)}</span>` : SK.inl()}</td><td data-l="الربح / الخسارة" class="${pl >= 0 ? 'up' : 'dn'}">${pl != null ? `<b class="n">${pl >= 0 ? '+' : '-'}$${f2(Math.abs(pl))}</b> <small class="n">${sign(plp)}</small>` : ''}</td><td class="ac"><div class="act"><button class="ghost" data-e="${i}">تعديل</button><button class="ghost" data-d="${i}">حذف</button></div></td></tr>`;
+    return `<tr><td class="nm"><b>${esc(arName(h.s, h.s))}</b><small class="n">${esc(h.s)}</small></td><td data-l="الكمية"><span class="n">${fq(h.q)}</span></td><td data-l="متوسط الشراء"><span class="n">$${f2(h.c)}</span></td><td data-l="السعر الحالي">${p ? `<span class="n">$${f2(p)}</span>` : SK.inl()}</td><td data-l="القيمة">${val != null ? `<span class="n">${money(val)}</span>` : SK.inl()}</td><td data-l="الربح / الخسارة" class="${pl >= 0 ? 'up' : 'dn'}">${pl != null ? `<b class="n">${money(pl, true)}</b> <small class="n">${sign(plp)}</small>` : ''}</td><td class="ac"><div class="act"><button class="ghost" data-e="${i}">تعديل</button><button class="ghost" data-d="${i}">حذف</button></div></td></tr>`;
   });
   $('pt').innerHTML = `<thead><tr><th>السهم</th><th>الكمية</th><th>متوسط الشراء</th><th>السعر الحالي</th><th>القيمة</th><th>الربح / الخسارة</th><th></th></tr></thead><tbody>${rows.join('') || '<tr><td colspan="7" class="empty">محفظتك فاضية. أضف أول سهم من النموذج تحت: اكتب الرمز والكمية ومتوسط سعر الشراء.</td></tr>'}</tbody>`;
   const pl = tv - tc, plp = tc ? pl / tc * 100 : 0, base = tv - td;
   $('pfsum').innerHTML = port.length ? [
-    ['قيمة المحفظة', '$' + f2(tv), ''],
-    ['الربح / الخسارة', (pl >= 0 ? '+' : '-') + '$' + f2(Math.abs(pl)), pl >= 0 ? 'up' : 'dn', sign(plp)],
-    ['تغير اليوم', (td >= 0 ? '+' : '-') + '$' + f2(Math.abs(td)), td >= 0 ? 'up' : 'dn', base ? sign(td / base * 100) : ''],
+    ['قيمة المحفظة', money(tv), ''],
+    ['الربح / الخسارة', money(pl, true), pl >= 0 ? 'up' : 'dn', sign(plp)],
+    ['تغير اليوم', money(td, true), td >= 0 ? 'up' : 'dn', base ? sign(td / base * 100) : ''],
     ['المتوافق شرعياً (تقديري)', tv ? (okv / tv * 100).toFixed(0) + '%' : '—', '', 'من قيمة المحفظة'],
   ].map(([a, b, c, d]) => `<div><small>${a}</small><b class="n ${c}">${esc(b)}</b>${d ? `<small class="n">${esc(d)}</small>` : ''}</div>`).join('') + (missing ? `<div><small>جارٍ جلب أسعار ${missing} سهم…</small></div>` : '') : '';
   const tot = Object.values(bySec).reduce((a, b) => a + b, 0);
@@ -524,7 +562,7 @@ $('bkload').addEventListener('click', () => {
 
 /* ---------- shared helpers for extra.js ---------- */
 const OT = window.OT = {
-  $, esc, f2, sign, fq, store, fh, cached, SK,
+  $, esc, f2, sign, fq, store, fh, cached, SK, money, money2, ccy, RATE, mktLabel,
   room() { const now = Date.now(); while (calls.length && now - calls[0] > 60e3) calls.shift(); return 50 - calls.length; }, arName, sharia, badge, loadHist, arc, PAL, closedNote, nextOpen,
   quotes, metric: {}, coName: '',
   get cur() { return cur; }, get port() { return port; }, get FUND() { return FUND; }, get mktOpen() { return mktOpen; }, get watch() { return watch; },
