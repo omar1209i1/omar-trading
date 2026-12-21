@@ -359,3 +359,9 @@ input,textarea,.aiform textarea{background:rgba(6,24,44,.55);border-color:var(--
 .aibal.low b{color:var(--pink)}
 .aibal #balf{margin:4px 0 10px}
 .aibal .sub{display:block;margin:0;font-size:12px;line-height:1.7}
+
+/* update button */
+#upd{gap:6px;font-size:.9rem}
+#upd.spin svg{animation:uspin .8s linear infinite}
+@keyframes uspin{to{transform:rotate(360deg)}}
+@media (max-width:420px){#upd span{display:none}}
