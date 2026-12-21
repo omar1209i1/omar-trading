@@ -5,7 +5,8 @@
   var CATS = P.CATS, CAT = {};
   CATS.forEach(function (c) { CAT[c.id] = c; });
   var ICON = { food: '☕', delivery: '🛵', grocery: '🛒', fuel: '⛽', transport: '🚕', shopping: '🛍️', subs: '📺', bills: '🧾', health: '💊', travel: '✈️', fun: '🎟️', cash: '💵', transfer: '↔', income: '⬇', other: '•' };
-  var SRC = { rajhi: 'الراجحي', barq: 'برق', other: 'أخرى' };
+  var SRC = { rajhi: 'الراجحي', barq: 'برق', stc: 'STC Bank', urpay: 'urpay', other: 'أخرى' };
+  var SRC_ORDER = ['rajhi', 'barq', 'stc', 'urpay', 'other'];
   var TYPE = { purchase: 'شراء', bill: 'فاتورة', withdrawal: 'سحب نقدي', transfer: 'تحويل صادر', refund: 'استرداد', income: 'دخل' };
   var MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
   var DAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
@@ -20,7 +21,7 @@
     var d;
     try { d = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
     d = d || {};
-    d.txns = d.txns || {}; d.rules = d.rules || {}; d.del = d.del || {};
+    d.txns = d.txns || {}; d.rules = d.rules || {}; d.del = d.del || {}; d.cardRules = d.cardRules || {};
     d.settings = Object.assign({ budget: 0, cntTransfers: false, cntCash: true }, d.settings || {});
     return d;
   }
@@ -30,8 +31,24 @@
   }
   function list() { return Object.keys(D.txns).map(function (k) { return D.txns[k]; }); }
 
+  // نفس العملية جات من رسالة البنك ومن محفظة أبل: نفس المبلغ والمصدر وخلال 20 دقيقة
+  function sameAs(tx) {
+    if (!tx.raw) return null;
+    var t0 = dt(tx.date).getTime();
+    return list().filter(function (o) {
+      return o.id !== tx.id && o.raw && !o.wallet !== !tx.wallet && o.source === tx.source &&
+        Math.abs(o.amount - tx.amount) < 0.005 && Math.abs(dt(o.date).getTime() - t0) <= 20 * 60000;
+    })[0] || null;
+  }
   function addTx(tx) {
     if (D.txns[tx.id]) return false;
+    var twin = sameAs(tx);
+    if (twin) {
+      // نخلي نسخة رسالة البنك (فيها التاريخ الدقيق) ونكمّل منها الناقص
+      if (!twin.wallet && tx.wallet && !twin.cardName) { twin.cardName = tx.cardName; twin.u = Date.now(); }
+      if (twin.wallet && !tx.wallet) { tx.cat = twin.cat; tx.note = twin.note; tx.cardName = twin.cardName; delTx(twin.id); }
+      else return false;
+    }
     if (D.del[tx.id]) delete D.del[tx.id];
     tx.u = Date.now();
     D.txns[tx.id] = tx;
@@ -101,7 +118,7 @@
   function renderHome() {
     var k = curKey(), all = list();
     var mt = all.filter(function (t) { return ym(t.date) === k; });
-    var total = 0, bySrc = { rajhi: 0, barq: 0, other: 0 }, byCat = {}, byM = {}, inc = 0, tr = 0, rf = 0;
+    var total = 0, bySrc = { rajhi: 0, barq: 0 }, byCat = {}, byM = {}, inc = 0, tr = 0, rf = 0;
     var days = new Date(cur.y, cur.m + 1, 0).getDate(), daily = new Array(days).fill(0);
     mt.forEach(function (t) {
       var s = spend(t);
@@ -144,10 +161,10 @@
       $('#hBudgetLeft').textContent = left >= 0 ? 'باقي ' + fmt(left) + (dl ? ' · ' + fmt(left / dl, 0) + ' باليوم' : '') : 'تجاوزت بـ ' + fmt(-left);
     }
 
-    $('#sRajhi').textContent = fmt(bySrc.rajhi);
-    $('#sBarq').textContent = fmt(bySrc.barq);
     var passed = isCur ? now.getDate() : days;
-    $('#sAvg').textContent = fmt(total / passed, 0);
+    $('#srcGrid').innerHTML = SRC_ORDER.filter(function (s) { return s in bySrc; }).map(function (s) {
+      return '<div class="card stat src-' + s + '"><div class="lbl">' + SRC[s] + '</div><div class="v">' + fmt(bySrc[s]) + '</div></div>';
+    }).join('') + '<div class="card stat"><div class="lbl">متوسط اليوم</div><div class="v">' + fmt(total / passed, 0) + '</div></div>';
 
     var cats = Object.keys(byCat).filter(function (c) { return byCat[c] > 0; }).sort(function (a, c) { return byCat[c] - byCat[a]; });
     var mx = cats.length ? byCat[cats[0]] : 1;
@@ -240,7 +257,7 @@
       if (!confirm('تحذف هذه العملية؟')) return;
       delTx(editing); save(); render(); toast('انحذفت');
     } else if (v === 'save') {
-      var f = $('#editForm'), oldCat = t.cat;
+      var f = $('#editForm'), oldCat = t.cat, oldSrc = t.source;
       t.amount = +f.amount.value; t.merchant = f.merchant.value.trim(); t.cat = f.cat.value;
       t.source = f.source.value; t.type = f.type.value; t.date = f.date.value; t.note = f.note.value.trim(); t.u = Date.now();
       var key = P.merchantKey(t.merchant), n = 0;
@@ -250,7 +267,14 @@
           if (o.id !== t.id && P.merchantKey(o.merchant) === key && o.cat !== t.cat && (o.type === 'purchase' || o.type === 'bill' || o.type === 'refund')) { o.cat = t.cat; o.u = Date.now(); n++; }
         });
       }
-      save(); render(); toast(n ? 'انحفظت، وتغيّر تصنيف ' + n + ' عملية ثانية لنفس المكان' : 'انحفظت');
+      var nc = 0, cardSet = false;
+      if (t.cardName && t.source !== oldSrc) {
+        cardSet = true;
+        D.cardRules[t.cardName] = t.source;
+        list().forEach(function (o) { if (o.id !== t.id && o.cardName === t.cardName && o.source !== t.source) { o.source = t.source; o.u = Date.now(); nc++; } });
+      }
+      save(); render();
+      toast(cardSet ? 'انحفظت، وبطاقة ' + t.cardName + ' صارت تنحسب على ' + SRC[t.source] : n ? 'انحفظت، وتغيّر تصنيف ' + n + ' عملية ثانية لنفس المكان' : 'انحفظت');
     }
   });
 
@@ -266,7 +290,7 @@
 
   var pending = [];
   function parseMany(text, src, sender) {
-    return P.split(text).map(function (m) { return P.parse(m, { source: src, sender: sender, rules: D.rules }); }).filter(Boolean);
+    return P.split(text).map(function (m) { return P.parse(m, { source: src, sender: sender, rules: D.rules, cardRules: D.cardRules }); }).filter(Boolean);
   }
   $('#btnParse').onclick = function () {
     var text = $('#smsIn').value;
@@ -349,6 +373,7 @@
   function renderLink() {
     $('#myLink').textContent = baseLink() + '#src=rajhi&add=';
     $('#myLinkB').textContent = baseLink() + '#src=barq&add=';
+    $('#myLinkW').textContent = baseLink() + '#src=barq&add=';
   }
   $('#btnDemo').onclick = function () {
     var d = new Date(), s = 'شراء عبر نقاط البيع\nبطاقة: 1234;مدى-ابل باي\nمبلغ: SAR 18.00\nلدى: BARNS COFFEE\nفي: ' +
@@ -420,6 +445,7 @@
       if (t && (t.u || 0) <= D.del[id]) { delete D.txns[id]; changed = true; }
     });
     Object.keys(r.rules || {}).forEach(function (k) { if (!D.rules[k]) { D.rules[k] = r.rules[k]; changed = true; } });
+    Object.keys(r.cardRules || {}).forEach(function (k) { if (!D.cardRules[k]) { D.cardRules[k] = r.cardRules[k]; changed = true; } });
     if (r.settings && !D.settings.budget && r.settings.budget) { D.settings = Object.assign({}, D.settings, r.settings); changed = true; }
     return changed;
   }
