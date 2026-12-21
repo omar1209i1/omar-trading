@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>مصاريفي</title>
+<meta name="description" content="تتبع مصاريفك من رسائل الراجحي وبرق تلقائياً.">
+<meta name="theme-color" content="#0f3d3a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="مصاريفي">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css?v=1">
+</head>
+<body>
+<header class="band">
+  <div class="wrap top">
+    <h1 class="logo">مصاريفي</h1>
+    <div class="month">
+      <button id="mPrev" class="ghost icon" aria-label="الشهر السابق">›</button>
+      <span id="mLabel"></span>
+      <button id="mNext" class="ghost icon" aria-label="الشهر التالي">‹</button>
+    </div>
+    <span id="syncDot" class="sync" title="المزامنة"></span>
+  </div>
+</header>
+
+<nav class="tabs" role="tablist">
+  <button data-v="home" aria-selected="true"><svg viewBox="0 0 24 24"><path d="M3 12h4v8H3zM10 6h4v14h-4zM17 9h4v11h-4z"/></svg><span>الملخص</span></button>
+  <button data-v="list" aria-selected="false"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span>العمليات</span></button>
+  <button data-v="add" aria-selected="false" class="plus"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span>إضافة</span></button>
+  <button data-v="link" aria-selected="false"><svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg><span>الربط</span></button>
+  <button data-v="set" aria-selected="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg><span>الإعدادات</span></button>
+</nav>
+
+<main class="wrap">
+
+<!-- الملخص -->
+<section id="v-home" class="view">
+  <div class="hero card">
+    <div class="lbl">صرفت هذا الشهر</div>
+    <div class="big"><span id="hTotal">0</span> <small>ر.س</small></div>
+    <div id="hCmp" class="cmp"></div>
+    <div class="budget" id="hBudget" hidden>
+      <div class="bar"><i id="hBudgetBar"></i></div>
+      <div class="bl"><span id="hBudgetTxt"></span><span id="hBudgetLeft"></span></div>
+    </div>
+  </div>
+
+  <div class="grid3">
+    <div class="card stat src-rajhi"><div class="lbl">الراجحي</div><div class="v" id="sRajhi">0</div></div>
+    <div class="card stat src-barq"><div class="lbl">برق</div><div class="v" id="sBarq">0</div></div>
+    <div class="card stat"><div class="lbl">متوسط اليوم</div><div class="v" id="sAvg">0</div></div>
+  </div>
+
+  <div class="two">
+    <div class="card">
+      <h2>على وش صرفت</h2>
+      <ul id="catList" class="bars"></ul>
+    </div>
+    <div class="card">
+      <h2>أكثر الأماكن</h2>
+      <ul id="topList" class="tops"></ul>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>الصرف اليومي</h2>
+    <div id="daily" class="daily"></div>
+  </div>
+
+  <div class="card" id="otherBox">
+    <h2>غير المصاريف</h2>
+    <div class="grid3 flat">
+      <div><div class="lbl">دخل وإيداعات</div><div class="v pos" id="oIn">0</div></div>
+      <div><div class="lbl">تحويلات صادرة</div><div class="v" id="oTr">0</div></div>
+      <div><div class="lbl">مبالغ مستردة</div><div class="v pos" id="oRf">0</div></div>
+    </div>
+  </div>
+
+  <div id="emptyHome" class="empty card" hidden>
+    <p>ما فيه عمليات لهذا الشهر.</p>
+    <button class="btn" data-go="add">أضف أول عملية</button>
+    <button class="btn ghost2" data-go="link">اربط رسائل البنك</button>
+  </div>
+</section>
+
+<!-- العمليات -->
+<section id="v-list" class="view" hidden>
+  <div class="filters card">
+    <input id="fq" type="search" placeholder="ابحث باسم المكان أو الملاحظة">
+    <div class="row">
+      <select id="fSrc"><option value="">كل المصادر</option><option value="rajhi">الراجحي</option><option value="barq">برق</option><option value="other">أخرى</option></select>
+      <select id="fCat"><option value="">كل التصنيفات</option></select>
+    </div>
+  </div>
+  <div id="txList"></div>
+</section>
+
+<!-- إضافة -->
+<section id="v-add" class="view" hidden>
+  <div class="card">
+    <h2>الصق رسالة البنك</h2>
+    <p class="hint">انسخ رسالة الراجحي أو برق والصقها هنا. تقدر تلصق أكثر من رسالة مرة وحدة.</p>
+    <div class="seg" id="addSrc">
+      <button data-s="rajhi" aria-pressed="true">الراجحي</button>
+      <button data-s="barq" aria-pressed="false">برق</button>
+      <button data-s="other" aria-pressed="false">أخرى</button>
+    </div>
+    <textarea id="smsIn" rows="7" placeholder="شراء عبر نقاط البيع&#10;بطاقة: 1234;مدى-ابل باي&#10;مبلغ: SAR 45.00&#10;لدى: STARBUCKS&#10;في: 26-12-21 14:23"></textarea>
+    <div class="row">
+      <button id="btnPaste" class="btn ghost2">لصق من الحافظة</button>
+      <button id="btnParse" class="btn">قراءة الرسائل</button>
+    </div>
+    <div id="preview"></div>
+  </div>
+
+  <div class="card">
+    <h2>أو أضفها يدوياً</h2>
+    <form id="manual" class="form">
+      <label>المبلغ (ر.س)<input name="amount" type="number" step="0.01" min="0" inputmode="decimal" required></label>
+      <label>المكان<input name="merchant" type="text" placeholder="مثلاً: بنده" required></label>
+      <label>التصنيف<select name="cat"></select></label>
+      <label>المصدر<select name="source"><option value="rajhi">الراجحي</option><option value="barq">برق</option><option value="other">كاش / أخرى</option></select></label>
+      <label>النوع<select name="type"><option value="purchase">شراء</option><option value="bill">فاتورة</option><option value="withdrawal">سحب نقدي</option><option value="transfer">تحويل صادر</option><option value="refund">استرداد</option><option value="income">دخل</option></select></label>
+      <label>التاريخ<input name="date" type="datetime-local" required></label>
+      <label class="full">ملاحظة<input name="note" type="text"></label>
+      <button class="btn full" type="submit">حفظ</button>
+    </form>
+  </div>
+</section>
+
+<!-- الربط -->
+<section id="v-link" class="view" hidden>
+  <div class="card note">
+    <h2>كيف يصير الربط تلقائي؟</h2>
+    <p>الراجحي وبرق ما يعطون ربط مباشر للأفراد (الربط البنكي المفتوح في السعودية متاح فقط للشركات المرخصة من البنك المركزي). عشان كذا التطبيق يقرأ <b>رسائل البنك نفسها</b>: أول ما توصلك رسالة شراء، جوالك يرسلها للتطبيق وتنضاف لحالها.</p>
+  </div>
+
+  <div class="card">
+    <h2>روابطك الخاصة</h2>
+    <p class="hint">هذي الروابط اللي تستخدمها في الأتمتة. أي رسالة تنحط بعد <code>add=</code> تنضاف للتطبيق.</p>
+    <div class="lbl">رسائل الراجحي</div>
+    <div class="copy"><code id="myLink"></code><button class="btn sm" data-copy="myLink">نسخ</button></div>
+    <div class="lbl" style="margin-top:10px">رسائل برق</div>
+    <div class="copy"><code id="myLinkB"></code><button class="btn sm" data-copy="myLinkB">نسخ</button></div>
+  </div>
+
+  <div class="card steps">
+    <h2>الآيفون: تطبيق الاختصارات (Shortcuts)</h2>
+    <ol>
+      <li>افتح تطبيق <b>الاختصارات</b> ← تبويب <b>الأتمتة</b> ← <b>أتمتة جديدة</b> ← اختر <b>الرسالة</b>.</li>
+      <li>في <b>المرسل</b> اختر اسم مرسل رسائل الراجحي (غالباً <code>AlRajhiBank</code>)، وفي <b>الرسالة تحتوي على</b> اكتب <code>مبلغ</code>. اختر <b>تشغيل فوراً</b>.</li>
+      <li>أضف إجراء <b>ترميز URL</b> (URL Encode) وخلّ مدخله <b>محتوى الرسالة</b>.</li>
+      <li>أضف إجراء <b>فتح عناوين URL</b> واكتب فيه رابط الراجحي اللي فوق، وبعد <code>add=</code> مباشرة حط نتيجة <b>عنوان URL المرمز</b>.</li>
+      <li>كرر نفس الخطوات لمرسل <b>برق</b> بأتمتة ثانية، واستخدم رابط برق.</li>
+    </ol>
+    <p class="hint">مهم: الرابط يفتح في سفاري، فاستخدم التطبيق من سفاري على الآيفون (أضفه للمفضلة)، أو فعّل المزامنة تحت عشان كل أجهزتك تشوف نفس البيانات.</p>
+  </div>
+
+  <div class="card steps">
+    <h2>أندرويد</h2>
+    <ol>
+      <li><b>الطريقة السهلة:</b> من متصفح Chrome اختر <b>إضافة إلى الشاشة الرئيسية</b>. بعدها من تطبيق الرسائل اضغط مطولاً على رسالة البنك ← <b>مشاركة</b> ← <b>مصاريفي</b>.</li>
+      <li><b>تلقائي بالكامل:</b> نزّل تطبيق <b>MacroDroid</b>. المشغّل: <b>استلام رسالة SMS</b> من مرسل الراجحي أو برق (أو <b>إشعار</b> من تطبيق برق). الإجراء: <b>فتح موقع</b> برابط البنك وبعده <code>[sms_message]</code> (أو <code>[notification]</code>).</li>
+    </ol>
+  </div>
+
+  <div class="card">
+    <h2>جرّب الربط</h2>
+    <p class="hint">اضغط هنا وشوف كيف تنضاف رسالة تجريبية (تقدر تحذفها بعدين).</p>
+    <button id="btnDemo" class="btn ghost2">أضف رسالة تجريبية</button>
+  </div>
+</section>
+
+<!-- الإعدادات -->
+<section id="v-set" class="view" hidden>
+  <div class="card">
+    <h2>الميزانية الشهرية</h2>
+    <div class="row"><input id="budget" type="number" min="0" step="50" inputmode="numeric" placeholder="مثلاً 4000"><span class="unit">ر.س</span></div>
+    <label class="chk"><input id="cntTransfers" type="checkbox"> احسب التحويلات الصادرة من المصاريف</label>
+    <label class="chk"><input id="cntCash" type="checkbox" checked> احسب السحب النقدي من المصاريف</label>
+  </div>
+
+  <div class="card">
+    <h2>المزامنة بين الجوال والكمبيوتر</h2>
+    <p class="hint">بياناتك محفوظة في جهازك. عشان تشوفها في أكثر من جهاز، تنحفظ نسخة خاصة (سرّية) في حسابك على GitHub:</p>
+    <ol class="small">
+      <li>من github.com ← Settings ← Developer settings ← Personal access tokens ← <b>Tokens (classic)</b> ← سوِّ مفتاح جديد وعلّم صلاحية <b>gist</b> بس.</li>
+      <li>الصقه هنا واضغط تفعيل. في الجهاز الثاني الصق نفس المفتاح ورقم المزامنة اللي يطلع لك.</li>
+    </ol>
+    <label>مفتاح GitHub<input id="ghToken" type="password" autocomplete="off" placeholder="ghp_…"></label>
+    <label>رقم المزامنة (يتعبى تلقائياً)<input id="gistId" type="text" autocomplete="off" placeholder="اتركه فاضي في أول جهاز"></label>
+    <div class="row">
+      <button id="btnSync" class="btn">تفعيل / مزامنة الآن</button>
+      <button id="btnUnsync" class="btn ghost2">إيقاف</button>
+    </div>
+    <p id="syncMsg" class="hint"></p>
+  </div>
+
+  <div class="card">
+    <h2>بياناتك</h2>
+    <div class="row wrapbtn">
+      <button id="btnCsv" class="btn ghost2">تصدير Excel (CSV)</button>
+      <button id="btnJson" class="btn ghost2">نسخة احتياطية</button>
+      <label class="btn ghost2 file">استرجاع نسخة<input id="fileIn" type="file" accept=".json,application/json" hidden></label>
+      <button id="btnWipe" class="btn danger">حذف كل البيانات</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>تصنيفات تتذكرها</h2>
+    <p class="hint">لما تغير تصنيف مكان، التطبيق يتذكره للمرات الجاية.</p>
+    <ul id="rulesList" class="rules"></ul>
+  </div>
+</section>
+</main>
+
+<!-- نافذة تعديل العملية -->
+<dialog id="dlg">
+  <form method="dialog" id="editForm" class="form">
+    <h2 id="dlgTitle">تعديل العملية</h2>
+    <label>المبلغ (ر.س)<input name="amount" type="number" step="0.01" min="0" inputmode="decimal" required></label>
+    <label>المكان<input name="merchant" type="text" required></label>
+    <label>التصنيف<select name="cat"></select></label>
+    <label>المصدر<select name="source"><option value="rajhi">الراجحي</option><option value="barq">برق</option><option value="other">كاش / أخرى</option></select></label>
+    <label>النوع<select name="type"><option value="purchase">شراء</option><option value="bill">فاتورة</option><option value="withdrawal">سحب نقدي</option><option value="transfer">تحويل صادر</option><option value="refund">استرداد</option><option value="income">دخل</option></select></label>
+    <label>التاريخ<input name="date" type="datetime-local" required></label>
+    <label class="full">ملاحظة<input name="note" type="text"></label>
+    <label class="chk full"><input name="remember" type="checkbox" checked> طبّق التصنيف على كل عمليات هذا المكان</label>
+    <details class="full raw"><summary>نص الرسالة</summary><pre id="dlgRaw"></pre></details>
+    <div class="row full">
+      <button class="btn" value="save">حفظ</button>
+      <button class="btn ghost2" value="cancel" formnovalidate>إلغاء</button>
+      <button class="btn danger" value="del" formnovalidate>حذف</button>
+    </div>
+  </form>
+</dialog>
+
+<div id="toast" class="toast" role="status" hidden></div>
+
+<script src="parser.js?v=1"></script>
+<script src="app.js?v=1"></script>
+</body>
+</html>
