@@ -317,7 +317,7 @@ function view(v) {
 function route() {
   const h = decodeURIComponent(location.hash.slice(1)), v = HASH[h];
   if (!h || h.startsWith('saudi')) { view('home'); window.OTX?.home?.(); return; }
-  if (v === 'sec') { view('sec'); drawSectors(); } else if (v === 'pf') { view('pf'); drawPf(); pollPort(); }
+  if (v === 'sec') { view('sec'); drawSectors(); window.OTX?.sec?.(); } else if (v === 'pf') { view('pf'); drawPf(); pollPort(); }
   else if (v) { view(v); window.OTX?.[v]?.(); } else show(h);
 }
 document.querySelector('.views').addEventListener('click', e => {

@@ -6,10 +6,12 @@ Writes:
                            receivables, inventory, interest income, revenue (Sharia, zakat, purification, heatmap)
                            and the last dividends [[day, amount], ...] (dividend calendar)
   data/q.json              latest fund (ETF) prices; `--quotes` refreshes only this file during market hours
+  data/scan.json           per company price metrics for the stock hunter (returns, distance from the 52-week high,
+                           moving averages, volatility, a small sparkline); `--scan` rebuilds it from the files above
 Also writes history for the index funds SPY, QQQ, DIA and GLD (benchmark and home-page fallback).
 Source: Yahoo Finance public chart and fundamentals endpoints.
 """
-import json, os, re, sys, time, urllib.parse, urllib.request
+import json, math, os, re, sys, time, urllib.parse, urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 UA = {"User-Agent": "Mozilla/5.0"}
@@ -75,6 +77,11 @@ def latest(series):
     return max(vals, key=lambda x: x["asOfDate"])["reportedValue"]["raw"] if vals else None
 
 
+def nth(series, k):
+    vals = sorted((x for x in (series or []) if x), key=lambda x: x["asOfDate"], reverse=True)
+    return vals[k]["reportedValue"]["raw"] if len(vals) > k else None
+
+
 def fund(t):
     d = get(f"https://query1.finance.yahoo.com/ws/fundamentals-timeseries/v1/finance/timeseries/{ysym(t)}"
             f"?type={TY}&period1=1600000000&period2=1900000000")
@@ -86,12 +93,47 @@ def fund(t):
     return {"debt": pick("TotalDebt"), "cash": pick("CashCashEquivalentsAndShortTermInvestments"), "shares": sh,
             "rec": pick("AccountsReceivable"), "inv": pick("Inventory"),
             "intr": latest(o.get("annualInterestIncome")), "rev": latest(o.get("annualOperatingRevenue")),
-            "ni": latest(o.get("annualNetIncome"))}
+            "ni": latest(o.get("annualNetIncome")),
+            "rev1": nth(o.get("annualOperatingRevenue"), 1), "ni1": nth(o.get("annualNetIncome"), 1)}
+
+
+def scan():
+    """Price metrics for every company, computed from data/hist (no network)."""
+    out = {}
+    for t in tickers():
+        try:
+            h = json.load(open(os.path.join(ROOT, "data", "hist", t + ".json")))
+        except Exception:
+            continue
+        c = h["c"]
+        if len(c) < 60:
+            continue
+        p = c[-1]
+        ret = lambda n: round((p / c[-1 - n] - 1) * 100, 1) if len(c) > n else None
+        y = c[-252:]
+        hi, lo = max(y), min(y)
+        ma = lambda n: sum(c[-n:]) / n if len(c) >= n else None
+        m50, m200 = ma(50), ma(200)
+        lr = [math.log(c[i] / c[i - 1]) for i in range(max(1, len(c) - 126), len(c)) if c[i - 1] > 0 and c[i] > 0]
+        mu = sum(lr) / len(lr)
+        vol = math.sqrt(sum((x - mu) ** 2 for x in lr) / max(1, len(lr) - 1)) * math.sqrt(252) * 100
+        sp = c[-126:][::4][-31:] + [p]
+        a, b = min(sp), max(sp)
+        out[t] = [p, ret(21), ret(63), ret(126), ret(252), round((1 - p / hi) * 100, 1), round((p / lo - 1) * 100, 1),
+                  round((p / m200 - 1) * 100, 1) if m200 else None, round((p / m50 - 1) * 100, 1) if m50 else None,
+                  1 if m50 and m200 and m50 > m200 else 0, round(vol, 1),
+                  [round((v - a) / (b - a) * 99) if b > a else 50 for v in sp]]
+    keys = ["p", "r1m", "r3m", "r6m", "r1y", "off", "up", "a200", "a50", "gx", "vol", "sp"]
+    json.dump({"updated": time.strftime("%Y-%m-%d", time.gmtime()), "k": keys, "d": out},
+              open(os.path.join(ROOT, "data", "scan.json"), "w"), separators=(",", ":"))
+    print("scan", len(out))
 
 
 def main():
     if "--quotes" in sys.argv:
         return quotes()
+    if "--scan" in sys.argv:
+        return scan()
     for name, t in BENCH.items():
         try:
             h, _ = hist(t)
@@ -131,6 +173,7 @@ def main():
             fnd[t] = old[t]
     json.dump({"updated": time.strftime("%Y-%m-%d", time.gmtime()), "f": fnd}, open(p, "w"), separators=(",", ":"))
     print(f"ok {ok}, failed {len(bad)}: {bad}")
+    scan()
     quotes()
 
 
