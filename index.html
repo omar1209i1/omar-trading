@@ -14,7 +14,7 @@
 <link rel="icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;600;700&family=Hanken+Grotesk:wght@300;500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=202612210705">
+<link rel="stylesheet" href="style.css?v=202612210733">
 </head>
 <body>
 <header class="band"><div class="wrap">
@@ -59,6 +59,7 @@
 <section class="band"><div class="wrap">
   <div class="brief card2" id="hbrief"></div>
   <div class="idx" id="hidx"></div>
+  <div class="card2 shm" id="shmon" hidden></div>
   <div class="card2 hnews">
     <div class="anhd"><h3>آخر الأخبار <span class="onair">مباشر</span></h3><div class="nwr"><small class="sub" id="hupd"></small><button class="ghost sm" id="hrf">↻ تحديث الآن</button><a class="lnk2" href="#news">كل الأخبار ←</a></div></div>
     <ul class="nwl" id="hnews" data-sk="news" data-n="5"></ul>
@@ -131,6 +132,7 @@
       <ul class="pleg" id="pleg"></ul>
     </div>
   </div>
+  <div class="card2 shpf" id="shpf"></div>
   <div class="two pfx">
     <div class="card2" id="zk">
       <h3>الزكاة والتطهير</h3>
@@ -138,6 +140,7 @@
         <button data-z="trade" aria-pressed="true">مضاربة (للبيع)</button><button data-z="inv" aria-pressed="false">استثمار طويل</button>
       </div>
       <div id="zout"></div>
+      <div class="puout" id="puout"></div>
       <div class="zdate"><span>موعد زكاتك السنوي (هجري) عشان أذكرك قبله:</span><select id="zday" aria-label="اليوم"><option value="">اليوم</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option><option value="10">10</option><option value="11">11</option><option value="12">12</option><option value="13">13</option><option value="14">14</option><option value="15">15</option><option value="16">16</option><option value="17">17</option><option value="18">18</option><option value="19">19</option><option value="20">20</option><option value="21">21</option><option value="22">22</option><option value="23">23</option><option value="24">24</option><option value="25">25</option><option value="26">26</option><option value="27">27</option><option value="28">28</option><option value="29">29</option><option value="30">30</option></select><select id="zmon" aria-label="الشهر"><option value="">الشهر</option><option value="1">محرم</option><option value="2">صفر</option><option value="3">ربيع الأول</option><option value="4">ربيع الآخر</option><option value="5">جمادى الأولى</option><option value="6">جمادى الآخرة</option><option value="7">رجب</option><option value="8">شعبان</option><option value="9">رمضان</option><option value="10">شوال</option><option value="11">ذو القعدة</option><option value="12">ذو الحجة</option></select></div>
     </div>
     <div class="card2">
@@ -235,6 +238,7 @@
   </div>
   <div class="cw"><svg id="chart" role="img" aria-label="رسم بياني لسعر السهم"></svg><div id="tip"></div></div>
   <p class="hint" id="chint">الرسم يتابع السعر لحظياً منذ فتحت الصفحة.</p>
+  <div class="why card2" id="why" hidden></div>
 </div></section>
 
 <section class="band strip"><div class="wrap">
@@ -323,7 +327,7 @@
   <div class="dbtn"><button class="ghost" id="shclose">إغلاق</button><a class="pri btnlink" id="shdl" download="omar-trading.png">تحميل</a><button class="pri" id="shshare" hidden>مشاركة</button></div>
 </dialog>
 
-<script>window.OTV = '202612210705';
+<script>window.OTV = '202612210733';
 /* if the phone kept old files, fetch the new version once and reload */
 (function () {
   const chk = () => fetch('version.json?t=' + Date.now(), {cache: 'no-store'}).then(r => r.json()).then(async d => {
@@ -344,12 +348,13 @@
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && Date.now() - last > 600e3) { last = Date.now(); chk(); } });
 })();
 </script>
-<script src="companies.js?v=202612210705"></script>
-<script src="app.js?v=202612210705"></script>
-<script src="extra.js?v=202612210705"></script>
-<script src="extra2.js?v=202612210705"></script>
-<script src="extra3.js?v=202612210705"></script>
-<script src="extra4.js?v=202612210705"></script>
-<script src="extra5.js?v=202612210705"></script>
+<script src="companies.js?v=202612210733"></script>
+<script src="app.js?v=202612210733"></script>
+<script src="extra.js?v=202612210733"></script>
+<script src="extra2.js?v=202612210733"></script>
+<script src="extra3.js?v=202612210733"></script>
+<script src="extra4.js?v=202612210733"></script>
+<script src="extra5.js?v=202612210733"></script>
+<script src="extra6.js?v=202612210733"></script>
 </body>
 </html>

@@ -180,6 +180,7 @@ function toast(html) {
   };
   next();
 }
+X.toast = toast;
 function checkAch() {
   if (!OT.FUND || Date.now() - achT < 4000) return; achT = Date.now();
   if (OT.port.some(h => !OT.quotes[h.s] && !OT.FUND.f[h.s])) return; // wait for prices
