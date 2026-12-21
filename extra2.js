@@ -291,13 +291,20 @@ $('nwsum').addEventListener('click', async () => {
 
 /* ================= daily brief ================= */
 async function briefInfo() {
-  const st = pfStats(), mine = [...X.mine()], t0 = X.today();
+  const mine = [...X.mine()], t0 = X.today();
   /* best / worst today: your holdings only; the watchlist is used (and named so) only when the portfolio has fewer than 2 stocks */
   const held = [...new Set(OT.port.map(h => h.s))], mvOwn = held.length > 1;
-  const mv = (mvOwn ? held : OT.watch || []).map(s => ({s, dp: OT.quotes[s]?.dp})).filter(x => x.dp != null).sort((a, b) => b.dp - a.dp);
+  /* holdings that aren't on the watchlist may have no price yet on the home page: fetch them first */
+  for (const t of held.filter(t => !OT.quotes[t]?.c && !FUNDS[t]).slice(0, 10)) {
+    if (OT.room() < 12) break;
+    try { const q = await OT.fh('/quote', {symbol: t}); if (q?.c) { q._t = Date.now(); OT.quotes[t] = q; } } catch (e) { if (e.code === 429) break; }
+  }
+  const dayDp = t => { const q = OT.quotes[t]; if (q?.c && q.dp != null) return q.dp; const f = OT.FUND?.f?.[t]; return f?.close && f.prev ? (f.close / f.prev - 1) * 100 : null; };
+  const mv = (mvOwn ? held : OT.watch || []).map(s => ({s, dp: dayDp(s)})).filter(x => x.dp != null).sort((a, b) => b.dp - a.dp);
   let earn = [];
   try { earn = (await X.earnList()).filter(x => mine.includes(x.s) && x.d >= t0 && x.d - t0 <= 7).sort((a, b) => a.d - b.d); } catch {}
   const divs = OT.port.map(h => ({s: h.s, q: h.q, d: X.divInfo(h.s)})).filter(x => x.d && x.d.next - t0 <= 7);
+  const st = pfStats();
   return {st, mv, mvOwn, earn, divs};
 }
 async function brief(el) {
@@ -306,9 +313,17 @@ async function brief(el) {
   L.push(`<li>🏛️ ${OT.mktOpen ? 'السوق الأمريكي مفتوح الآن.' : esc(OT.closedNote())}</li>`);
   if (st.rows.length) L.push(`<li>💼 قيمة محفظتك <b class="n money">${OT.money(st.tv)}</b>، تغير اليوم <b class="n ${cls(st.td)}">${sign(st.dayp)}</b> بقيمة <span class="n money">${OT.money(st.td, true)}</span>، والعائد الكلي <b class="n ${cls(st.ret)}">${sign(st.ret)}</b>.</li>`);
   else L.push('<li>💼 محفظتك فاضية. أضف أسهمك من تبويب "محفظتي" عشان يصير الملخص عنك.</li>');
-  if (mv.length > 1) L.push(`<li>🚀 الأفضل ${mvOwn ? 'من أسهمك' : 'في قائمة متابعتك'}: ${nm(mv[0].s)} <b class="n ${cls(mv[0].dp)}">${sign(mv[0].dp)}</b>، والأضعف: ${nm(mv[mv.length - 1].s)} <b class="n ${cls(mv[mv.length - 1].dp)}">${sign(mv[mv.length - 1].dp)}</b>.</li>`);
+  if (mv.length > 1) {
+    const hi = mv[0], lo = mv[mv.length - 1], w = mvOwn ? 'من أسهمك' : 'في قائمة متابعتك';
+    const [l1, l2] = lo.dp >= 0 ? ['الأكثر ارتفاعاً', 'الأقل ارتفاعاً'] : hi.dp < 0 ? ['الأقل نزولاً', 'الأكثر نزولاً'] : ['الأفضل', 'الأضعف'];
+    L.push(`<li>🚀 اليوم ${w}: ${l1} ${nm(hi.s)} <b class="n ${cls(hi.dp)}">${sign(hi.dp)}</b>، و${l2} ${nm(lo.s)} <b class="n ${cls(lo.dp)}">${sign(lo.dp)}</b>${lo.dp >= 0 ? '، وكلها طالعة اليوم' : hi.dp < 0 ? '، وكلها نازلة اليوم' : ''}.</li>`);
+  }
+  if (st.rows.length > 1) {   // since purchase: the stock that made the most and the one that lost (or made the least)
+    const r = st.rows.slice().sort((a, b) => b.ret - a.ret), hi = r[0], lo = r[r.length - 1], losers = r.filter(x => x.ret < 0);
+    L.push(`<li>📊 من سعر شرائك: الأكثر ربحاً ${nm(hi.s)} <b class="n ${cls(hi.ret)}">${sign(hi.ret)}</b>، و${lo.ret < 0 ? 'الأكثر خسارة' : 'الأقل ربحاً'} ${nm(lo.s)} <b class="n ${cls(lo.ret)}">${sign(lo.ret)}</b>${losers.length > 1 ? ` (عندك <b class="n">${losers.length}</b> أسهم خسرانة)` : ''}.</li>`);
+  }
   if (earn.length) L.push(`<li>📢 إعلانات أرباح خلال أسبوع: ${earn.map(x => `${nm(x.s)} (${esc(X.dstr(x.d))})`).join('، ')}.</li>`);
-  if (divs.length) L.push(`<li>💵 توزيعات متوقعة خلال أسبوع: ${divs.map(x => `${nm(x.s)} <span class="n money">$${f2(x.d.amt * x.q)}</span> (${esc(X.dstr(x.d.next))})`).join('، ')}.</li>`);
+  if (divs.length) L.push(`<li>💵 توزيعات متوقعة خلال أسبوع: ${divs.map(x => `${nm(x.s)} <span class="n money">${OT.money(x.d.amt * x.q)}</span> (${esc(X.dstr(x.d.next))})`).join('، ')}.</li>`);
   el.innerHTML = `<h3>${greet()}</h3><p class="sub">${esc(new Date().toLocaleDateString('ar-u-nu-latn', {weekday: 'long', day: 'numeric', month: 'long'}))}${name() ? '' : ' · <button class="lnk" data-nm>اكتب اسمك عشان أرحّب فيك</button>'}</p>
     <ul class="bl">${L.join('')}</ul>
     ${X.clKey() ? '<button class="ghost" data-ai>✨ اكتب لي ملخص اليوم بالذكاء</button><div class="bai"></div>' : ''}`;
