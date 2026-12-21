@@ -371,6 +371,7 @@ function aiUI() {
   if (!$('chat').children.length) $('chat').innerHTML = '<p class="sub empty">ابدأ بسؤال، أو اختر من الاقتراحات.</p>';
 }
 OTX.ai = () => {
+  drawBal();
   aiUI();
   if (pendingQ && clKey()) { $('aiq').value = pendingQ; pendingQ = ''; $('aiq').focus(); }
   else if (!clKey()) $('aikey').focus();
@@ -397,6 +398,41 @@ async function claude() {
   return new sdk.Anthropic({apiKey: clKey(), dangerouslyAllowBrowser: true});
 }
 /* one-shot request used by news translation and the daily brief */
+/* ---------- estimated remaining Claude credit ----------
+   Anthropic has no balance endpoint for a normal API key, so: the user enters the balance shown in the Console once,
+   and every request made from this device subtracts its cost, worked out from the token counts Anthropic returns. */
+const PRICE = {'claude-opus-5-5': [4, 20], 'claude-opus-5': [5, 25], 'claude-opus-4-8': [5, 25], 'claude-opus-4-7': [5, 25], 'claude-sonnet-5-5': [2, 10], 'claude-sonnet-5': [2, 10], 'claude-haiku-5-5': [0.1, 0.5]};
+const cents = v => (v * 100 < 10 ? (v * 100).toFixed(1) : Math.round(v * 100)) + ' سنت';
+function spend(fin) {
+  const u = fin?.usage; if (!u) return;
+  const [pi, po] = PRICE[fin.model] || PRICE[Object.keys(PRICE).find(k => fin.model?.startsWith(k))] || [5, 25];
+  const cost = ((u.input_tokens || 0) * pi + (u.cache_creation_input_tokens || 0) * pi * 1.25 + (u.cache_read_input_tokens || 0) * pi * 0.1 + (u.output_tokens || 0) * po) / 1e6;
+  const b = store.get('aiBal', null) || {start: null, spent: 0, n: 0};
+  b.spent += cost; b.n++; b.last = cost; store.set('aiBal', b); drawBal();
+}
+function drawBal() {
+  $('aibal').hidden = !clKey();
+  const b = store.get('aiBal', null);
+  if (!b || b.start == null) {
+    $('balv').textContent = '—'; $('balc').textContent = ''; $('balbar').style.width = '0';
+    $('balnote').textContent = 'اكتب رصيدك الحالي من console.anthropic.com (صفحة Billing)، وأحسب لك كم يتبقى بعد كل سؤال.';
+    $('balset').textContent = 'أدخل الرصيد'; return;
+  }
+  const left = Math.max(0, b.start - b.spent), pct = b.start ? left / b.start * 100 : 0;
+  $('balv').textContent = '$' + left.toFixed(2); $('balc').innerHTML = `يعني تقريباً <span class="n">${Math.round(left * 100)}</span> سنت، من أصل <span class="n">$${b.start.toFixed(2)}</span>`;
+  $('balbar').style.width = pct.toFixed(1) + '%'; $('aibal').classList.toggle('low', left < 0.5);
+  $('balnote').textContent = (left < 0.5 ? '⚠️ رصيدك قرب يخلص، اشحنه من console.anthropic.com. ' : '') +
+    (b.last != null ? `آخر طلب كلّف ${cents(b.last)} · ` : '') + `${b.n} طلب منذ آخر تعديل (الأسئلة والترجمة والملخصات). ` +
+    'الرقم تقديري ويحسب طلبات هذا الجهاز فقط؛ الرصيد الأكيد في console.anthropic.com.';
+  $('balset').textContent = 'تعديل الرصيد';
+}
+$('balset').addEventListener('click', () => { $('balf').hidden = !$('balf').hidden; if (!$('balf').hidden) { const b = store.get('aiBal', null); $('balin').value = b?.start != null ? Math.max(0, b.start - b.spent).toFixed(2) : ''; $('balin').focus(); } });
+$('balf').addEventListener('submit', e => {
+  e.preventDefault(); const v = parseFloat($('balin').value);
+  if (!(v >= 0)) return;
+  store.set('aiBal', {start: v, spent: 0, n: 0, at: Date.now()}); $('balf').hidden = true; drawBal();
+});
+OTX.drawBal = drawBal;
 async function once(system, user, onText, effort = 'low', max = 4000) {
   const client = await claude();
   const stream = client.beta.messages.stream({
@@ -405,7 +441,7 @@ async function once(system, user, onText, effort = 'low', max = 4000) {
     betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default',
   });
   let acc = ''; stream.on('text', t => { acc += t; onText?.(acc); });
-  const fin = await stream.finalMessage();
+  const fin = await stream.finalMessage(); spend(fin);
   if (fin.stop_reason === 'refusal') throw Object.assign(new Error('refusal'), {refusal: true});
   return acc;
 }
@@ -427,7 +463,7 @@ async function ask() {
       betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default',
     });
     stream.on('text', t => { acc += t; box.innerHTML = md(acc); });
-    const fin = await stream.finalMessage();
+    const fin = await stream.finalMessage(); spend(fin);
     if (fin.stop_reason === 'refusal') {
       msgs.pop();
       box.innerHTML = md(acc) + '<p class="sub">اعتذر المحلل عن إكمال الإجابة على هذا السؤال. جرّب صياغة ثانية.</p>';

@@ -14,7 +14,7 @@
 <link rel="icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;600;700&family=Hanken+Grotesk:wght@300;500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=202612210638">
+<link rel="stylesheet" href="style.css?v=202612210703">
 </head>
 <body>
 <header class="band"><div class="wrap">
@@ -210,6 +210,12 @@
     <textarea id="aiq" rows="2" placeholder="اسأل عن أي شركة أو عن محفظتك…" aria-label="سؤالك"></textarea>
     <div class="dbtn"><label class="hal autosp"><input type="checkbox" id="aispeak"> اقرأ الإجابات بصوت</label><button type="button" class="ghost" id="aimic" hidden>🎤 تكلّم</button><button type="button" class="ghost" id="ainew">محادثة جديدة</button><button type="submit" class="pri" id="aisend">إرسال</button></div>
   </form>
+  <div class="card2 aibal" id="aibal" hidden>
+    <div class="balrow"><div><small>رصيد Claude المتبقي (تقديري)</small><b class="n" id="balv">—</b><small id="balc"></small></div><button type="button" class="ghost sm" id="balset">تعديل الرصيد</button></div>
+    <div class="balbar" aria-hidden="true"><i id="balbar"></i></div>
+    <form id="balf" class="kf" hidden><input id="balin" type="number" step="0.01" min="0" inputmode="decimal" placeholder="5.00" aria-label="رصيدك الحالي بالدولار" dir="ltr"><button type="submit" class="pri">حفظ</button></form>
+    <small class="sub" id="balnote"></small>
+  </div>
   <p class="sub">إجابات المحلل معلومات للاطلاع وليست توصية بالشراء أو البيع، وقد تحتوي أخطاء. كل سؤال يكلف تقريباً سنتات قليلة من رصيدك في Anthropic.</p>
 </div></section>
 </main>
@@ -316,7 +322,7 @@
   <div class="dbtn"><button class="ghost" id="shclose">إغلاق</button><a class="pri btnlink" id="shdl" download="omar-trading.png">تحميل</a><button class="pri" id="shshare" hidden>مشاركة</button></div>
 </dialog>
 
-<script>window.OTV = '202612210638';
+<script>window.OTV = '202612210703';
 /* if the phone kept old files, fetch the new version once and reload */
 (function () {
   const chk = () => fetch('version.json?t=' + Date.now(), {cache: 'no-store'}).then(r => r.json()).then(async d => {
@@ -330,12 +336,12 @@
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && Date.now() - last > 600e3) { last = Date.now(); chk(); } });
 })();
 </script>
-<script src="companies.js?v=202612210638"></script>
-<script src="app.js?v=202612210638"></script>
-<script src="extra.js?v=202612210638"></script>
-<script src="extra2.js?v=202612210638"></script>
-<script src="extra3.js?v=202612210638"></script>
-<script src="extra4.js?v=202612210638"></script>
-<script src="extra5.js?v=202612210638"></script>
+<script src="companies.js?v=202612210703"></script>
+<script src="app.js?v=202612210703"></script>
+<script src="extra.js?v=202612210703"></script>
+<script src="extra2.js?v=202612210703"></script>
+<script src="extra3.js?v=202612210703"></script>
+<script src="extra4.js?v=202612210703"></script>
+<script src="extra5.js?v=202612210703"></script>
 </body>
 </html>

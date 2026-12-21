@@ -348,3 +348,14 @@ input,textarea,.aiform textarea{background:rgba(6,24,44,.55);border-color:var(--
 @keyframes shim{from{background-position:100% 0}to{background-position:-100% 0}}
 @media (prefers-reduced-motion:reduce){.sk{animation:none}}
 .vh{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.aibal{margin-top:16px}
+.balrow{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.balrow>div{display:grid}
+.balrow small{color:var(--mute);font-size:13px}
+.balrow b{font-size:28px;font-weight:500}
+.balbar{height:8px;border-radius:4px;background:rgba(160,200,255,.12);margin:12px 0 10px;overflow:hidden}
+.balbar i{display:block;height:100%;width:0;border-radius:4px;background:linear-gradient(90deg,var(--up),var(--sky));transition:width .6s ease}
+.aibal.low .balbar i{background:linear-gradient(90deg,var(--pink),#f5c451)}
+.aibal.low b{color:var(--pink)}
+.aibal #balf{margin:4px 0 10px}
+.aibal .sub{display:block;margin:0;font-size:12px;line-height:1.7}
