@@ -507,6 +507,15 @@
   $('#btnUnsync').onclick = function () { localStorage.removeItem(SKEY); dot(); $('#syncMsg').textContent = 'المزامنة متوقفة. بياناتك باقية في هذا الجهاز.'; renderSet(); };
   document.addEventListener('visibilitychange', function () { if (!document.hidden) { now = new Date(); syncNow(); } });
 
+  /* ---------- زر التحديث: يزامن ثم يجيب أحدث نسخة من التطبيق ---------- */
+  $('#btnRefresh').onclick = function () {
+    var b = this; if (b.classList.contains('busy')) return;
+    b.classList.add('busy');
+    var done = function () { location.reload(); };
+    var wait = syncCfg().token ? syncNow() : Promise.resolve();
+    Promise.race([wait, new Promise(function (r) { setTimeout(r, 6000); })]).then(done, done);
+  };
+
   /* ---------- البداية ---------- */
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
   if (syncCfg().token) dot('on');

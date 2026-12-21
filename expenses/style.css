@@ -20,6 +20,12 @@ button,input,select,textarea{font:inherit;color:inherit}
 .ghost{background:none;border:0;color:inherit;cursor:pointer}
 .icon{width:34px;height:34px;border-radius:50%;font-size:22px;line-height:1}
 .icon:hover{background:rgba(255,255,255,.12)}
+ .refresh{display:flex;align-items:center;gap:5px;background:rgba(255,255,255,.14);color:#fff;border:0;border-radius:999px;padding:6px 12px;font-weight:600;font-size:13.5px;cursor:pointer}
+.refresh:hover{background:rgba(255,255,255,.22)}
+.refresh.busy svg{animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.logo{white-space:nowrap}
+@media (max-width:440px){.refresh span{display:none}.refresh{padding:7px}.month span{min-width:100px}.top{gap:6px}}
 .sync{width:9px;height:9px;border-radius:50%;background:transparent;margin-inline-start:6px}
 .sync.on{background:#5be3b0}.sync.busy{background:#f2c14e}.sync.err{background:#ff7b72}
 
