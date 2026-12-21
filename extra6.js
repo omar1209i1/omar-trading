@@ -131,7 +131,7 @@ function purify() {
     ? `<small>${e.acc.map(t => esc(OT.arName(t, t))).join('، ')}</small>`
     : `<small>استلمت توزيع <span class="n">${X.usd(e.cash)}</span></small>`}<span class="n pu">طهّر <b>${X.usd(e.pu)}</b></span></li>`).join('')}</ul>` : '<p class="sub">لا يوجد مبلغ تطهير لأسهمك هذه السنة حسب البيانات المتوفرة.</p>'}
   <div class="dbtn">${left > 0.01 ? `<button class="pri sm" id="pudone">✓ طهّرت ${X.usd(left)}</button>` : ''}${done ? '<button class="ghost sm" id="pureset">تصفير</button>' : ''}</div>
-  <details class="pud"><summary>تواريخ شراء أسهمك${unk ? ` <small class="nr">${unk} بدون تاريخ</small>` : ''}</summary>
+  <details class="pud"${unk ? ' open' : ''}><summary>📅 تواريخ شراء أسهمك${unk ? ` <small class="nr">${unk} بدون تاريخ، حطها هنا</small>` : ''}</summary>
     <p class="sub">التطهير يُحسب من تاريخ شرائك. الأسهم اللي بدون تاريخ تُحسب من أول السنة.</p>
     <div class="pdl">${port.filter(h => !FUNDS[h.s] && ACT[h.s]?.[0] !== 'x').map(h => `<label><span>${esc(OT.arName(h.s, h.s))}</span><input type="date" data-pd="${esc(h.s)}" value="${pdate[h.s] ? dIn(pdate[h.s]) : ''}" max="${dIn(t0)}"></label>`).join('')}</div>
   </details>
@@ -146,6 +146,18 @@ document.addEventListener('change', e => {
   if (i.value) pdate[i.dataset.pd] = Math.floor(Date.parse(i.value) / X.DAY); else delete pdate[i.dataset.pd];
   store.set('pdate', pdate); purify(); $('puout').querySelector('.pud').open = true;
 });
+
+/* purchase date in the add / edit form */
+$('pdt').max = dIn(X.today());
+$('pform').addEventListener('submit', () => {
+  const t = $('ps').value.trim().toUpperCase(), v = $('pdt').value;
+  if (!t) return;
+  if (v) pdate[t] = Math.floor(Date.parse(v) / X.DAY);
+  if (pdKnown && !pdKnown.includes(t)) { pdKnown.push(t); store.set('pdKnown', pdKnown); if (!pdate[t]) pdate[t] = X.today(); }
+  store.set('pdate', pdate);
+}, true);
+$('pt').addEventListener('click', e => { const b = e.target.closest('[data-e]'); if (b) setTimeout(() => { const t = $('ps').value; $('pdt').value = pdate[t] ? dIn(pdate[t]) : ''; }); });
+$('pcancel').addEventListener('click', () => { $('pdt').value = ''; });
 
 /* ================= 3) why is it moving today? ================= */
 /* splits today's move into: the whole market (S&P 500), the sector beyond the market, and the company itself */

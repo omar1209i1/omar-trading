@@ -14,7 +14,7 @@
 <link rel="icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;600;700&family=Hanken+Grotesk:wght@300;500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=202612210733">
+<link rel="stylesheet" href="style.css?v=202612210741">
 </head>
 <body>
 <header class="band"><div class="wrap">
@@ -120,6 +120,7 @@
           <label>الرمز<input id="ps" list="tickers" autocomplete="off" placeholder="AAPL" dir="ltr" required></label>
           <label>الكمية<input id="pq" type="number" step="any" min="0" inputmode="decimal" placeholder="10" required></label>
           <label>متوسط سعر الشراء ($)<input id="pc" type="number" step="any" min="0" inputmode="decimal" placeholder="250.00" required></label>
+          <label>تاريخ الشراء<input id="pdt" title="اختياري، يستخدم لحساب التطهير" type="date"></label>
         </div>
         <div class="dbtn"><button type="button" class="ghost" id="pcancel" hidden>إلغاء</button><button type="submit" class="pri" id="padd">إضافة</button></div>
         <p class="err" id="perr" hidden></p>
@@ -327,7 +328,7 @@
   <div class="dbtn"><button class="ghost" id="shclose">إغلاق</button><a class="pri btnlink" id="shdl" download="omar-trading.png">تحميل</a><button class="pri" id="shshare" hidden>مشاركة</button></div>
 </dialog>
 
-<script>window.OTV = '202612210733';
+<script>window.OTV = '202612210741';
 /* if the phone kept old files, fetch the new version once and reload */
 (function () {
   const chk = () => fetch('version.json?t=' + Date.now(), {cache: 'no-store'}).then(r => r.json()).then(async d => {
@@ -348,13 +349,13 @@
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && Date.now() - last > 600e3) { last = Date.now(); chk(); } });
 })();
 </script>
-<script src="companies.js?v=202612210733"></script>
-<script src="app.js?v=202612210733"></script>
-<script src="extra.js?v=202612210733"></script>
-<script src="extra2.js?v=202612210733"></script>
-<script src="extra3.js?v=202612210733"></script>
-<script src="extra4.js?v=202612210733"></script>
-<script src="extra5.js?v=202612210733"></script>
-<script src="extra6.js?v=202612210733"></script>
+<script src="companies.js?v=202612210741"></script>
+<script src="app.js?v=202612210741"></script>
+<script src="extra.js?v=202612210741"></script>
+<script src="extra2.js?v=202612210741"></script>
+<script src="extra3.js?v=202612210741"></script>
+<script src="extra4.js?v=202612210741"></script>
+<script src="extra5.js?v=202612210741"></script>
+<script src="extra6.js?v=202612210741"></script>
 </body>
 </html>
