@@ -172,7 +172,7 @@ OTX.pf = function () {
   <p class="sub">التواريخ تقديرية مبنية على نمط التوزيعات السابقة (تاريخ الاستحقاق)، والمبلغ هو آخر توزيع. ${port.length - dv.length ? (port.length - dv.length) + ' من أسهمك ما توزع أرباح منتظمة.' : ''}</p>`
     : '<p class="sub">أسهم محفظتك ما توزع أرباح منتظمة.</p>';
 };
-OTX.fund = () => { if (!$('pfv').hidden) OTX.pf(); if (!$('mapv').hidden) OTX.map(); if (!$('calv').hidden) OTX.cal(); };
+OTX.fund = () => { if (!$('pfv').hidden) OTX.pf(); if (!$('mapv').hidden) OTX.map(); if (!$('pfv').hidden) OTX.cal(); };
 
 /* ================= what-if on the company page ================= */
 let wcur = store.get('wcur', 'SAR'), wy = 3;

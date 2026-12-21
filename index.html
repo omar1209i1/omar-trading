@@ -14,7 +14,7 @@
 <link rel="icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;600;700&family=Hanken+Grotesk:wght@300;500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=202612211338">
+<link rel="stylesheet" href="style.css?v=202612211342">
 </head>
 <body>
 <header class="band"><div class="wrap">
@@ -38,8 +38,7 @@
     <button id="v-sec" role="tab" aria-selected="false">القطاعات</button>
     <button id="v-map" role="tab" aria-selected="false">الخريطة</button>
     <button id="v-pf" role="tab" aria-selected="false">محفظتي</button>
-    <button id="v-pp" role="tab" aria-selected="false">تداول تجريبي</button>
-    <button id="v-cal" role="tab" aria-selected="false">التقويم</button>
+    <button id="v-pp" role="tab" aria-selected="false" hidden>تداول تجريبي</button>
     <button id="v-ai" role="tab" aria-selected="false">المحلل الذكي</button>
   </div>
   <nav class="tick" id="tick" aria-label="قائمة المتابعة"></nav>
@@ -66,7 +65,7 @@
   </div>
   <div class="short" id="hshort">
     <a href="#portfolio"><span>💼</span>محفظتي</a><a href="#map"><span>🗺️</span>خريطة السوق</a><a href="#news"><span>📰</span>الأخبار</a>
-    <a href="#analyst"><span>🤖</span>المحلل الذكي</a><a href="#calendar"><span>📅</span>التقويم</a><a href="#paper"><span>🎮</span>تداول تجريبي</a><a href="#sectors" data-hopen><span>🎯</span>مركز الصيد</a>
+    <a href="#analyst"><span>🤖</span>المحلل الذكي</a><a href="#calendar"><span>📅</span>التقويم</a><a href="#paper" id="ppshort" hidden><span>🎮</span>تداول تجريبي</a><a href="#sectors" data-hopen><span>🎯</span>مركز الصيد</a>
   </div>
 </div></section>
 </main>
@@ -169,6 +168,16 @@
       <div id="dvout"></div>
     </div>
   </div>
+  <div class="card2 pcal" id="pcal">
+    <h3>📅 التقويم: إعلانات الأرباح والتوزيعات</h3>
+  <div class="seg" id="calmode" role="group" aria-label="نوع التقويم">
+    <button data-c="earn" aria-pressed="true">إعلانات الأرباح</button><button data-c="div" aria-pressed="false">توزيعات الأرباح</button>
+  </div>
+  <div class="seg" id="calscope" role="group" aria-label="الشركات">
+    <button data-s="mine" aria-pressed="true">محفظتي والمتابعة</button><button data-s="all" aria-pressed="false">كل الشركات</button>
+  </div>
+  <div id="calout" data-sk="block" data-n="5"></div>
+  </div>
   <div class="card2 ach"><h3>🏆 إنجازاتي</h3><div class="achl" id="achl"></div></div>
   <details class="bk">
     <summary>نسخة احتياطية للمحفظة</summary>
@@ -200,19 +209,6 @@
   <h3>سجل العمليات</h3>
   <ul class="hist" id="pph"></ul>
   <div class="dbtn"><button class="ghost" id="ppreset">ابدأ من جديد</button></div>
-</div></section>
-</main>
-
-<main id="calv" hidden>
-<section class="band"><div class="wrap">
-  <h2>التقويم</h2>
-  <div class="seg" id="calmode" role="group" aria-label="نوع التقويم">
-    <button data-c="earn" aria-pressed="true">إعلانات الأرباح</button><button data-c="div" aria-pressed="false">توزيعات الأرباح</button>
-  </div>
-  <div class="seg" id="calscope" role="group" aria-label="الشركات">
-    <button data-s="mine" aria-pressed="true">محفظتي والمتابعة</button><button data-s="all" aria-pressed="false">كل الشركات</button>
-  </div>
-  <div id="calout" data-sk="block" data-n="5"></div>
 </div></section>
 </main>
 
@@ -329,6 +325,11 @@
     <p class="sub">قيمة المحفظة والأرباح والزكاة والتطهير والتوزيعات تنعرض بالعملة اللي تختارها. أسعار الأسهم تبقى بالدولار.</p>
   </div>
   <div class="setg">
+    <h3>التداول التجريبي</h3>
+    <label class="hal"><input type="checkbox" id="ppon"> اعرض تبويب التداول التجريبي</label>
+    <p class="sub">تجرب الشراء والبيع بمبلغ وهمي 100,000$ وبأسعار حقيقية، بدون فلوس حقيقية. صفقاتك التجريبية تبقى محفوظة حتى لو أخفيت التبويب.</p>
+  </div>
+  <div class="setg">
     <h3>الذكاء الاصطناعي</h3>
     <div class="setr"><span>حد الصرف الشهري</span><select id="ailim" aria-label="حد الصرف الشهري"><option value="0">بدون حد</option><option value="0.25">25 سنت</option><option value="0.5">50 سنت</option><option value="1">1 دولار</option><option value="2">2 دولار</option><option value="5">5 دولار</option></select></div>
     <div class="balbar limbar"><i id="limbar"></i></div>
@@ -360,7 +361,7 @@
   <div class="dbtn"><button class="ghost" id="shclose">إغلاق</button><a class="pri btnlink" id="shdl" download="omar-trading.png">تحميل</a><button class="pri" id="shshare" hidden>مشاركة</button></div>
 </dialog>
 
-<script>window.OTV = '202612211338';
+<script>window.OTV = '202612211342';
 /* if the phone kept old files, fetch the new version once and reload */
 (function () {
   const chk = () => fetch('version.json?t=' + Date.now(), {cache: 'no-store'}).then(r => r.json()).then(async d => {
@@ -381,15 +382,15 @@
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && Date.now() - last > 600e3) { last = Date.now(); chk(); } });
 })();
 </script>
-<script src="companies.js?v=202612211338"></script>
-<script src="app.js?v=202612211338"></script>
-<script src="extra.js?v=202612211338"></script>
-<script src="extra2.js?v=202612211338"></script>
-<script src="extra3.js?v=202612211338"></script>
-<script src="extra4.js?v=202612211338"></script>
-<script src="extra5.js?v=202612211338"></script>
-<script src="extra6.js?v=202612211338"></script>
-<script src="extra7.js?v=202612211338"></script>
-<script src="extra8.js?v=202612211338"></script>
+<script src="companies.js?v=202612211342"></script>
+<script src="app.js?v=202612211342"></script>
+<script src="extra.js?v=202612211342"></script>
+<script src="extra2.js?v=202612211342"></script>
+<script src="extra3.js?v=202612211342"></script>
+<script src="extra4.js?v=202612211342"></script>
+<script src="extra5.js?v=202612211342"></script>
+<script src="extra6.js?v=202612211342"></script>
+<script src="extra7.js?v=202612211342"></script>
+<script src="extra8.js?v=202612211342"></script>
 </body>
 </html>

@@ -54,7 +54,7 @@ const arName = (s, name) => CO[s]?.n || FUNDS[s]?.[0] || name || s;
 
 /* ---------- setup ---------- */
 function showSetup(msg) {
-  $('setup').hidden = false; for (const id of Object.values(VIEWS)) $(id).hidden = true;
+  $('setup').hidden = false; for (const id of Object.values(VIEWS)) if ($(id)) $(id).hidden = true;
   $('kerr').hidden = !msg; $('kerr').textContent = msg || '';
 }
 $('kf').addEventListener('submit', async e => {
@@ -347,7 +347,7 @@ addEventListener('hashchange', () => { $('res').hidden = true; $('q').value = ''
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && cur && KEY) { pollWatch(); if (!ws || ws.readyState > 1) openWS(cur); } });
 
 /* ---------- views & sectors ---------- */
-const VIEWS = {home: 'homev', co: 'app', nw: 'nwv', sec: 'secv', map: 'mapv', pf: 'pfv', pp: 'ppv', cal: 'calv', ai: 'aiv'};
+const VIEWS = {home: 'homev', co: 'app', nw: 'nwv', sec: 'secv', map: 'mapv', pf: 'pfv', pp: 'ppv', ai: 'aiv'};
 const HASH = {home: 'home', news: 'nw', sectors: 'sec', map: 'map', portfolio: 'pf', paper: 'pp', calendar: 'cal', analyst: 'ai'};
 function view(v) {
   for (const [k, id] of Object.entries(VIEWS)) { if (!$(id) || !$('v-' + k)) continue; $(id).hidden = k !== v; const t = $('v-' + k); t.setAttribute('aria-selected', k === v); if (k === v) { const c = t.parentElement, r = t.getBoundingClientRect(), cr = c.getBoundingClientRect(); if (r.left < cr.left) c.scrollLeft -= cr.left - r.left + 8; else if (r.right > cr.right) c.scrollLeft += r.right - cr.right + 8; } }
@@ -355,7 +355,9 @@ function view(v) {
 function route() {
   const h = decodeURIComponent(location.hash.slice(1)), v = HASH[h];
   if (!h || h.startsWith('saudi')) { view('home'); window.OTX?.home?.(); return; }
-  if (v === 'sec') { view('sec'); drawSectors(); window.OTX?.sec?.(); } else if (v === 'pf') { view('pf'); drawPf(); pollPort(); }
+  if (v === 'cal') { location.replace('#portfolio'); setTimeout(() => $('pcal')?.scrollIntoView({behavior: 'smooth', block: 'start'}), 400); return; }
+  if (v === 'pp' && !store.get('ppOn', false)) { location.replace('#home'); return; }
+  if (v === 'sec') { view('sec'); drawSectors(); window.OTX?.sec?.(); } else if (v === 'pf') { view('pf'); drawPf(); pollPort(); window.OTX?.cal?.(); }
   else if (v) { view(v); window.OTX?.[v]?.(); } else show(h);
 }
 document.querySelector('.views').addEventListener('click', e => {

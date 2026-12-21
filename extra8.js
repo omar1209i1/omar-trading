@@ -18,6 +18,14 @@ $('ccys').addEventListener('click', e => {
   dispatchEvent(new HashChangeEvent('hashchange'));   // redraw the page that is open with the new currency
 });
 
+/* ---------- paper trading tab on/off ---------- */
+function applyPP() {
+  const on = !!store.get('ppOn', false);
+  $('ppon').checked = on; $('v-pp').hidden = !on; $('ppshort').hidden = !on;
+}
+applyPP();
+$('ppon').addEventListener('change', () => { store.set('ppOn', $('ppon').checked); applyPP(); if (!$('ppon').checked && location.hash === '#paper') location.hash = 'home'; });
+
 /* ---------- monthly AI spending limit ---------- */
 function limUI() {
   const lim = +store.get('aiLim', 0), sp = X.monthSpent().spent;
