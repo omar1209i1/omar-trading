@@ -9,6 +9,7 @@
     return String(s || '')
       .replace(/[٠-٩۰-۹]/g, function (d) { return DIG[d]; })
       .replace(/٫/g, '.').replace(/٬/g, ',')
+      .replace(/[\ufdfc\u20c1]/g, ' SAR ')
       .replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, '')
       .replace(/\r\n?/g, '\n')
       .replace(/[ \t\u00a0]+/g, ' ')

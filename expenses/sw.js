@@ -1,6 +1,6 @@
 // يخلي التطبيق يفتح بدون نت، ويجيب أحدث نسخة إذا النت موجود
-var C = 'masarifi-v1';
-var FILES = ['./', 'index.html', 'style.css?v=1', 'parser.js?v=1', 'app.js?v=1', 'manifest.json', 'icon-192.png'];
+var C = 'masarifi-v2';
+var FILES = ['./', 'index.html', 'style.css?v=1', 'parser.js?v=2', 'app.js?v=1', 'manifest.json', 'icon-192.png'];
 self.addEventListener('install', function (e) { self.skipWaiting(); e.waitUntil(caches.open(C).then(function (c) { return c.addAll(FILES); })); });
 self.addEventListener('activate', function (e) { e.waitUntil(self.clients.claim()); });
 self.addEventListener('fetch', function (e) {
