@@ -60,7 +60,7 @@ code{background:rgba(31,165,143,.1);padding:1px 6px;border-radius:6px;font-size:
 .grid3.flat{margin:0}
 .stat{margin:0;padding:12px}
 .stat .v,.grid3 .v{font-size:19px;font-weight:700}
-.src-rajhi{border-top:3px solid var(--rajhi)}.src-barq{border-top:3px solid var(--barq)}
+.src-rajhi{border-top:3px solid var(--rajhi)}.src-barq{border-top:3px solid var(--barq)}.src-stc{border-top:3px solid #7b3fb8}.src-urpay{border-top:3px solid #1f6fe5}.src-other{border-top:3px solid var(--line)}
 .pos{color:var(--good)}
 .two{display:grid;gap:12px}
 .two .card{margin:0}
@@ -111,6 +111,8 @@ textarea{resize:vertical;min-height:120px;line-height:1.6}
 .tag.rajhi{background:rgba(43,79,163,.12);color:var(--rajhi)}
 .tag.barq{background:rgba(226,164,0,.16);color:#9a6f00}
 @media (prefers-color-scheme:dark){.tag.barq{color:var(--barq)}}
+.tag.stc{background:rgba(123,63,184,.13);color:#7b3fb8}
+.tag.urpay{background:rgba(31,111,229,.12);color:#1f6fe5}
 .tag.other{background:var(--line);color:var(--mute)}
 
 .seg{display:flex;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:3px;margin-bottom:10px}

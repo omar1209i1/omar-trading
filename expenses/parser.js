@@ -124,6 +124,21 @@
     return '';
   }
 
+  /* بطاقات محفظة أبل: يعرف البنك من اسم البطاقة */
+  function walletCard(t) {
+    var m = /(?:^|\n)\s*البطاقة\s*[:：]?\s*([^\n]+)/.exec(t);
+    return m ? m[1].trim().slice(0, 40) : '';
+  }
+  function cardSource(name, rules) {
+    if (!name) return '';
+    if (rules && rules[name]) return rules[name];
+    if (/barq|برق|riyal\s*symbol/i.test(name)) return 'barq';
+    if (/rajhi|راجحي|classic\s*debit|infinite\s*credit|cashback\s*digital/i.test(name)) return 'rajhi';
+    if (/urpay|يور\s*باي|visitor/i.test(name)) return 'urpay';
+    if (/stc|اس تي سي/i.test(name)) return 'stc';
+    return '';
+  }
+
   function detectCard(t) {
     var m = /(?:بطاقة|البطاقة|Card|By|من)\s*[:：]?\s*\*{0,4}(\d{4})(?:\s*[;؛,]\s*([^\n]+))?/i.exec(t);
     if (!m) return '';
@@ -214,7 +229,8 @@
     if (!amt) return null;
     var type = detectType(t);
     var m = merchant(t, type);
-    var src = detectSource(t, opts.sender) || opts.source || 'other';
+    var wc = walletCard(t);
+    var src = wc ? (cardSource(wc, opts.cardRules) || 'other') : (detectSource(t, opts.sender) || opts.source || 'other');
     var tx = {
       id: hash(t.replace(/\s+/g, '')),
       amount: Math.round(amt.amount * 100) / 100,
@@ -222,10 +238,11 @@
       type: type,
       merchant: m || (type === 'withdrawal' ? 'صراف آلي' : type === 'transfer' ? 'تحويل' : type === 'income' ? 'إيداع' : 'بدون اسم'),
       source: src,
-      card: detectCard(t),
+      card: wc || detectCard(t),
       date: detectDate(t, opts.now),
       raw: t
     };
+    if (wc) { tx.wallet = true; tx.cardName = wc; }
     if (amt.orig) { tx.orig = amt.orig; tx.origCur = amt.origCur; }
     tx.cat = categorize(tx.merchant, type, opts.rules, t);
     return tx;
@@ -249,7 +266,7 @@
     return out.filter(function (b) { return b.trim(); });
   }
 
-  var api = { parse: parse, split: split, categorize: categorize, merchantKey: merchantKey, CATS: CATS, norm: norm, hash: hash };
+  var api = { cardSource: cardSource, parse: parse, split: split, categorize: categorize, merchantKey: merchantKey, CATS: CATS, norm: norm, hash: hash };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.SmsParser = api;
 })(this);

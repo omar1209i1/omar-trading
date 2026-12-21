@@ -14,7 +14,7 @@
 <link rel="icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=1">
+<link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
 <header class="band">
@@ -51,11 +51,7 @@
     </div>
   </div>
 
-  <div class="grid3">
-    <div class="card stat src-rajhi"><div class="lbl">الراجحي</div><div class="v" id="sRajhi">0</div></div>
-    <div class="card stat src-barq"><div class="lbl">برق</div><div class="v" id="sBarq">0</div></div>
-    <div class="card stat"><div class="lbl">متوسط اليوم</div><div class="v" id="sAvg">0</div></div>
-  </div>
+  <div class="grid3" id="srcGrid"></div>
 
   <div class="two">
     <div class="card">
@@ -94,7 +90,7 @@
   <div class="filters card">
     <input id="fq" type="search" placeholder="ابحث باسم المكان أو الملاحظة">
     <div class="row">
-      <select id="fSrc"><option value="">كل المصادر</option><option value="rajhi">الراجحي</option><option value="barq">برق</option><option value="other">أخرى</option></select>
+      <select id="fSrc"><option value="">كل المصادر</option><option value="rajhi">الراجحي</option><option value="barq">برق</option><option value="stc">STC Bank</option><option value="urpay">urpay</option><option value="other">أخرى</option></select>
       <select id="fCat"><option value="">كل التصنيفات</option></select>
     </div>
   </div>
@@ -125,7 +121,7 @@
       <label>المبلغ (ر.س)<input name="amount" type="number" step="0.01" min="0" inputmode="decimal" required></label>
       <label>المكان<input name="merchant" type="text" placeholder="مثلاً: بنده" required></label>
       <label>التصنيف<select name="cat"></select></label>
-      <label>المصدر<select name="source"><option value="rajhi">الراجحي</option><option value="barq">برق</option><option value="other">كاش / أخرى</option></select></label>
+      <label>المصدر<select name="source"><option value="rajhi">الراجحي</option><option value="barq">برق</option><option value="stc">STC Bank</option><option value="urpay">urpay</option><option value="other">كاش / أخرى</option></select></label>
       <label>النوع<select name="type"><option value="purchase">شراء</option><option value="bill">فاتورة</option><option value="withdrawal">سحب نقدي</option><option value="transfer">تحويل صادر</option><option value="refund">استرداد</option><option value="income">دخل</option></select></label>
       <label>التاريخ<input name="date" type="datetime-local" required></label>
       <label class="full">ملاحظة<input name="note" type="text"></label>
@@ -160,6 +156,18 @@
       <li>كرر نفس الخطوات لمرسل <b>برق</b> بأتمتة ثانية، واستخدم رابط برق.</li>
     </ol>
     <p class="hint">مهم: الرابط يفتح في سفاري، فاستخدم التطبيق من سفاري على الآيفون (أضفه للمفضلة)، أو فعّل المزامنة تحت عشان كل أجهزتك تشوف نفس البيانات.</p>
+  </div>
+
+  <div class="card steps">
+    <h2>الآيفون: الدفع بـ Apple Pay (المحفظة)</h2>
+    <p class="hint">لبطاقات اللي ما توصلك منها رسائل (مثل برق). تشتغل لما تدفع بالجوال أو الساعة.</p>
+    <ol>
+      <li>في <b>الاختصارات</b> ← <b>الأتمتة</b> ← <b>+</b> ← اختر <b>المحفظة</b>، وحدد البطاقات ← <b>تشغيل فوراً</b>.</li>
+      <li>إجراء <b>نص</b> فيه 4 أسطر: <code>شراء</code>، <code>المبلغ</code> + المبلغ، <code>لدى</code> + التاجر، <code>البطاقة</code> + البطاقة (كلها من <b>إدخال الاختصار</b>).</li>
+      <li>إجراء <b>ترميز الرابط</b> للنص، وبعده <b>فتح روابط</b> بالرابط:</li>
+    </ol>
+    <div class="copy"><code id="myLinkW"></code><button class="btn sm" data-copy="myLinkW">نسخ</button></div>
+    <p class="hint">التطبيق يعرف البنك من اسم البطاقة، وإذا غلط صحّحه مرة وحدة من العملية ويتذكره. وإذا وصلتك رسالة البنك لنفس العملية ما تتكرر.</p>
   </div>
 
   <div class="card steps">
@@ -227,7 +235,7 @@
     <label>المبلغ (ر.س)<input name="amount" type="number" step="0.01" min="0" inputmode="decimal" required></label>
     <label>المكان<input name="merchant" type="text" required></label>
     <label>التصنيف<select name="cat"></select></label>
-    <label>المصدر<select name="source"><option value="rajhi">الراجحي</option><option value="barq">برق</option><option value="other">كاش / أخرى</option></select></label>
+    <label>المصدر<select name="source"><option value="rajhi">الراجحي</option><option value="barq">برق</option><option value="stc">STC Bank</option><option value="urpay">urpay</option><option value="other">كاش / أخرى</option></select></label>
     <label>النوع<select name="type"><option value="purchase">شراء</option><option value="bill">فاتورة</option><option value="withdrawal">سحب نقدي</option><option value="transfer">تحويل صادر</option><option value="refund">استرداد</option><option value="income">دخل</option></select></label>
     <label>التاريخ<input name="date" type="datetime-local" required></label>
     <label class="full">ملاحظة<input name="note" type="text"></label>
@@ -243,7 +251,7 @@
 
 <div id="toast" class="toast" role="status" hidden></div>
 
-<script src="parser.js?v=2"></script>
-<script src="app.js?v=1"></script>
+<script src="parser.js?v=3"></script>
+<script src="app.js?v=3"></script>
 </body>
 </html>
