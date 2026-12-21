@@ -84,7 +84,7 @@ async function pollWatch() {
 }
 $('star').addEventListener('click', () => {
   watch = watch.includes(cur) ? watch.filter(s => s !== cur) : [...watch, cur];
-  store.set('watch', watch); starBtn(); drawTick();
+  store.set('watch', watch); starBtn(); drawTick(); window.OTX?.favUI?.();
 });
 function starBtn() { const on = watch.includes(cur); $('star').setAttribute('aria-pressed', on); $('star').textContent = on ? '✓ في المتابعة' : '+ للمتابعة'; }
 
@@ -567,7 +567,7 @@ const OT = window.OT = {
   $, esc, f2, sign, fq, store, fh, cached, SK, money, money2, ccy, RATE, mktLabel,
   room() { const now = Date.now(); while (calls.length && now - calls[0] > 60e3) calls.shift(); return 50 - calls.length; }, arName, sharia, badge, loadHist, arc, PAL, closedNote, nextOpen,
   quotes, metric: {}, coName: '',
-  get cur() { return cur; }, get port() { return port; }, get FUND() { return FUND; }, get mktOpen() { return mktOpen; }, get watch() { return watch; },
+  get cur() { return cur; }, get port() { return port; }, get FUND() { return FUND; }, get mktOpen() { return mktOpen; }, get watch() { return watch; }, setWatch(l) { watch = l; store.set('watch', watch); if (cur) starBtn(); drawTick(); },
 };
 fetch('data/fund.json').then(r => r.ok ? r.json() : null).then(d => { FUND = d; if (!FUND) return; applyQF(); if (!$('secv').hidden) drawList(); if (cur && !$('app').hidden) shariaUI(cur, quotes[cur]?.c); if (!$('pfv').hidden) drawPf(); window.OTX?.fund?.(); }).catch(() => {});
 if (KEY) start(); else showSetup();

@@ -509,3 +509,33 @@ html[data-fs=l]{zoom:1.12}
 .abf dt{font-size:12px;opacity:.7;margin-bottom:3px}.abf dd{margin:0;font-weight:600;overflow-wrap:anywhere}
 .abf a{color:inherit;text-decoration:underline}
 @media(max-width:480px){.abf{grid-template-columns:1fr 1fr}.abd{font-size:15px}}
+
+/* favourites */
+#fav{gap:6px;font-size:.9rem;position:relative}
+#fav .fvs{color:#ffd166;font-size:17px;line-height:1}
+#fav[aria-expanded=true]{border-color:#ffd166}
+.fvc{font-size:11px;background:#ffd166;color:#1a1a1a;border-radius:9px;padding:0 6px;min-width:18px;line-height:18px}
+.fvc:empty{display:none}
+@media (max-width:560px){#fav .fvt{display:none}}
+.favp{position:absolute;width:min(380px,calc(100vw - 24px));max-height:min(70vh,560px);overflow:auto;z-index:60;background:var(--bg2);border:1px solid var(--gline,var(--line));border-radius:16px;padding:14px;box-shadow:0 18px 50px rgba(0,0,0,.45);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)}
+.fvh{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.fvh h3{margin:0;font-size:17px}.fvh h3 small{opacity:.6;font-size:13px}
+.fvm{background:none;border:1px solid var(--line);color:inherit;border-radius:8px;width:30px;height:30px;cursor:pointer;font-size:12px;flex:none}
+.fvm:hover{border-color:#ffd166}
+.fvadd{width:100%;margin-bottom:10px}
+.fvf{position:relative;margin-bottom:10px}
+.fvf input{width:100%;box-sizing:border-box}
+.fvsg{display:flex;flex-direction:column;gap:4px;margin-top:4px}
+.fvsg button{text-align:start;background:none;border:1px solid var(--line);border-radius:8px;padding:7px 10px;color:inherit;cursor:pointer}
+.fvsg button:hover{border-color:#ffd166}
+.fvl{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.fvl li{display:flex;gap:6px;align-items:center}
+.fvo{flex:1;min-width:0;display:flex;align-items:center;gap:8px;background:none;border:1px solid var(--line);border-radius:10px;padding:8px 10px;color:inherit;cursor:pointer;text-align:start}
+.fvo:hover{border-color:rgba(150,210,255,.4)}
+.fvn{flex:1;min-width:0;display:flex;flex-direction:column}.fvn b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.fvn small{opacity:.6}
+.fvp{display:flex;flex-direction:column;align-items:flex-end}
+.fva{display:flex;flex-direction:column;gap:4px}
+.fva .fvm{width:26px;height:22px;font-size:10px}
+
+#gear .gi{display:none;font-size:18px;line-height:1}
+@media (max-width:480px){#gear .gt{display:none}#gear .gi{display:inline}#gear{padding-inline:12px}.tools{gap:7px}}
