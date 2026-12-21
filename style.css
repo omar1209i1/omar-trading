@@ -487,3 +487,11 @@ html[data-fs=l]{zoom:1.12}
 .setr{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin:8px 0}
 .setr select{padding:8px 10px;border-radius:10px;background:rgba(10,37,64,.6);color:var(--ink);border:1px solid var(--line)}
 .limbar{margin:8px 0}
+
+/* sectors tab: sector lists / hunt center switch */
+.subt{padding-bottom:0}
+.secsub{display:flex;width:100%;max-width:520px}
+.secsub button{flex:1;padding:12px 10px;font-size:1rem}
+
+.mkt{white-space:nowrap}
+@media (max-width:480px){.mkt .mk1{display:none}}

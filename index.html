@@ -14,7 +14,7 @@
 <link rel="icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;600;700&family=Hanken+Grotesk:wght@300;500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=202612211331">
+<link rel="stylesheet" href="style.css?v=202612211337">
 </head>
 <body>
 <header class="band"><div class="wrap">
@@ -66,7 +66,7 @@
   </div>
   <div class="short" id="hshort">
     <a href="#portfolio"><span>💼</span>محفظتي</a><a href="#map"><span>🗺️</span>خريطة السوق</a><a href="#news"><span>📰</span>الأخبار</a>
-    <a href="#analyst"><span>🤖</span>المحلل الذكي</a><a href="#calendar"><span>📅</span>التقويم</a><a href="#paper"><span>🎮</span>تداول تجريبي</a>
+    <a href="#analyst"><span>🤖</span>المحلل الذكي</a><a href="#calendar"><span>📅</span>التقويم</a><a href="#paper"><span>🎮</span>تداول تجريبي</a><a href="#sectors" data-hopen><span>🎯</span>مركز الصيد</a>
   </div>
 </div></section>
 </main>
@@ -84,7 +84,10 @@
 </main>
 
 <main id="secv" hidden>
-<section class="band hunt" id="hunt"><div class="wrap">
+<div class="band subt"><div class="wrap"><div class="seg secsub" id="secsub" role="tablist" aria-label="عرض القطاعات">
+  <button data-v="list" role="tab" aria-pressed="true">📂 القطاعات</button><button data-v="hunt" role="tab" aria-pressed="false">🎯 مركز الصيد</button>
+</div></div></div>
+<section class="band hunt" id="hunt" hidden><div class="wrap">
   <div class="hhd"><h2><span class="hem">🎯</span> <span class="hgt">مركز الصيد</span></h2><p class="sub">فلاتر جاهزة ودرجة من 100 لكل شركة من الـ500، أو اكتب اللي تدوره بالعربي.</p></div>
   <div class="hlist card2" id="hlist"></div>
   <form class="haif" id="haif"><input id="haiq" type="search" autocomplete="off" placeholder="مثلاً: شركات تقنية متوافقة تنمو بسرعة وما عليها ديون" aria-label="اكتب اللي تدوره"><button class="pri" id="haib">🔍 صيد</button></form>
@@ -104,7 +107,7 @@
     البيانات من القوائم السنوية وأسعار الإغلاق، وتتحدث يومياً. الدرجة أداة فرز وبحث، وليست توصية شراء أو بيع.</p>
   </details>
 </div></section>
-<section class="band"><div class="wrap">
+<section class="band" id="seclist"><div class="wrap">
   <h2>القطاعات</h2>
   <p class="sub" id="seccount">أشهر وأكبر الشركات الأمريكية مقسمة حسب القطاع. اضغط على أي شركة لتحليلها.</p>
   <div class="chips scroll" id="chips"></div>
@@ -360,7 +363,7 @@
   <div class="dbtn"><button class="ghost" id="shclose">إغلاق</button><a class="pri btnlink" id="shdl" download="omar-trading.png">تحميل</a><button class="pri" id="shshare" hidden>مشاركة</button></div>
 </dialog>
 
-<script>window.OTV = '202612211331';
+<script>window.OTV = '202612211337';
 /* if the phone kept old files, fetch the new version once and reload */
 (function () {
   const chk = () => fetch('version.json?t=' + Date.now(), {cache: 'no-store'}).then(r => r.json()).then(async d => {
@@ -381,15 +384,15 @@
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && Date.now() - last > 600e3) { last = Date.now(); chk(); } });
 })();
 </script>
-<script src="companies.js?v=202612211331"></script>
-<script src="app.js?v=202612211331"></script>
-<script src="extra.js?v=202612211331"></script>
-<script src="extra2.js?v=202612211331"></script>
-<script src="extra3.js?v=202612211331"></script>
-<script src="extra4.js?v=202612211331"></script>
-<script src="extra5.js?v=202612211331"></script>
-<script src="extra6.js?v=202612211331"></script>
-<script src="extra7.js?v=202612211331"></script>
-<script src="extra8.js?v=202612211331"></script>
+<script src="companies.js?v=202612211337"></script>
+<script src="app.js?v=202612211337"></script>
+<script src="extra.js?v=202612211337"></script>
+<script src="extra2.js?v=202612211337"></script>
+<script src="extra3.js?v=202612211337"></script>
+<script src="extra4.js?v=202612211337"></script>
+<script src="extra5.js?v=202612211337"></script>
+<script src="extra6.js?v=202612211337"></script>
+<script src="extra7.js?v=202612211337"></script>
+<script src="extra8.js?v=202612211337"></script>
 </body>
 </html>

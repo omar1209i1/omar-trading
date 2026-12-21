@@ -324,13 +324,13 @@ function mktLabel() {
   const el = $('mkt');
   if (mktOpen) {
     const c = nyClose(), left = c - Date.now();
-    el.textContent = left > 0 ? `السوق مفتوح · يقفل بعد ${dur(left)}` : 'السوق مفتوح';
+    el.innerHTML = left > 0 ? `<span class="mk1">السوق مفتوح · </span>يقفل بعد ${dur(left)}` : 'السوق مفتوح';
     el.title = `يقفل ${ksa(c)} بتوقيت السعودية`;
   } else {
     let n = nextOpen();
     if (n && mktHol && n - Date.now() < 18 * 36e5) { const f = new Intl.DateTimeFormat('en-US', {timeZone: 'America/New_York', weekday: 'short'}); let t = +n + 864e5; while (/Sat|Sun/.test(f.format(new Date(t)))) t += 864e5; n = new Date(t); }
     const left = n ? n - Date.now() : 0;
-    el.textContent = !n ? 'السوق مغلق' : left < 864e5 ? `السوق مغلق · يفتح بعد ${dur(left)}` : `السوق مغلق · يفتح ${ksa(n, 1)}`;
+    el.innerHTML = !n ? 'السوق مغلق' : left < 864e5 ? `<span class="mk1">السوق مغلق · </span>يفتح بعد ${dur(left)}` : `<span class="mk1">السوق مغلق · </span>يفتح ${ksa(n, 1)}`;
     el.title = n ? `يفتح ${ksa(n, 1)} بتوقيت السعودية${mktHol ? ' (اليوم عطلة)' : ''}` : '';
   }
   el.className = 'mkt' + (mktOpen ? ' open' : '');
