@@ -92,7 +92,7 @@ def nth(series, k):
 
 # ordinary shares represented by one US-listed ADS (Yahoo reports ordinary share counts)
 ADS = {"BABA": 8, "JD": 2, "PDD": 4, "BIDU": 8, "NTES": 5, "TME": 2, "LI": 2, "HSBC": 5, "BHP": 2, "PBR": 2,
-       "TSM": 5, "TM": 10, "HMC": 3, "SNY": 0.5, "GSK": 2, "SHEL": 2, "BP": 6, "DEO": 4}
+       "TSM": 5, "TM": 10, "HMC": 3, "SNY": 0.5, "GSK": 2, "SHEL": 2, "BP": 6, "DEO": 4, "HLN": 2, "EMBJ": 4}
 FX = {"USD": 1.0}
 
 

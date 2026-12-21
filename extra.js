@@ -29,7 +29,7 @@ async function quote(s, maxAge = 30e3) {
 }
 
 /* ================= heatmap ================= */
-let mapSec = 'all', mapRun = 0;
+let mapSec = 'all', mapRun = 0, mapHalal = OT.store.get('mapHalal', true);
 function squarify(items, x, y, w, h) {
   const tot = items.reduce((a, b) => a + b.v, 0); if (!tot || w <= 0 || h <= 0) return [];
   const k = w * h / tot, out = [];
@@ -57,6 +57,7 @@ function squarify(items, x, y, w, h) {
 function mapItem(t) {
   const f = F(t); if (!f || !f.shares) return null;
   const q = OT.quotes[t], p = q?.c || f.close;
+  if (mapHalal && OT.sharia(t, p).st === 'no') return null;
   const dp = q?.dp ?? (f.prev ? (f.close / f.prev - 1) * 100 : 0);
   return {t, v: p * f.shares, p, dp, live: !!q};
 }
@@ -66,7 +67,9 @@ function tileColor(dp) {
 }
 function drawMap() {
   const box = $('hm'), W = box.clientWidth; if (!W) return;
-  const H = Math.round(W < 640 ? W * 2 : W * .62); box.style.height = H + 'px';
+  const full = document.body.classList.contains('hmfull');
+  const base = Math.round(W < 640 ? W * 2.6 : Math.max(W * .78, innerHeight - 120));
+  const H = full ? Math.round(Math.max(innerHeight - box.getBoundingClientRect().top - 12, W < 640 ? base : 300)) : base; box.style.height = H + 'px';
   const secs = Object.keys(SECTORS).filter(s => mapSec === 'all' || s === mapSec);
   const groups = secs.map(s => { const it = SECTORS[s].map(([t]) => mapItem(t)).filter(Boolean).sort((a, b) => b.v - a.v); return {s, it, v: it.reduce((a, b) => a + b.v, 0)}; }).filter(g => g.v).sort((a, b) => b.v - a.v);
   const flip = r => ({...r, x: W - r.x - r.w});
@@ -499,4 +502,15 @@ $('clkey').addEventListener('click', () => {
 clStatus();
 OTX.askAI = q => { pendingQ = q; if (location.hash === '#analyst') OTX.ai(); else location.hash = 'analyst'; };
 Object.assign(OTX, {monthSpent, overLimit, md, divInfo, earnList, clKey, once, aiErr, today, dstr, usd, sar, mine, FREQ, quote, seg, DAY});
+
+/* map: hide non-compliant companies (default on) and a full-screen mode */
+{
+  const hb = $('maphal'); hb.checked = mapHalal;
+  hb.addEventListener('change', () => { mapHalal = hb.checked; OT.store.set('mapHalal', mapHalal); $('hmtip').hidden = true; drawMap(); });
+  const fs = $('mapfs');
+  const setFull = on => { document.body.classList.toggle('hmfull', on); fs.textContent = on ? '✕ تصغير' : '⛶ ملء الشاشة'; fs.setAttribute('aria-pressed', on); $('hmtip').hidden = true; if (on) scrollTo(0, 0); requestAnimationFrame(drawMap); };
+  fs.addEventListener('click', () => setFull(!document.body.classList.contains('hmfull')));
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.body.classList.contains('hmfull')) setFull(false); });
+  addEventListener('hashchange', () => { if (document.body.classList.contains('hmfull')) setFull(false); });
+}
 }

@@ -539,3 +539,13 @@ html[data-fs=l]{zoom:1.12}
 
 #gear .gi{display:none;font-size:18px;line-height:1}
 @media (max-width:480px){#gear .gt{display:none}#gear .gi{display:inline}#gear{padding-inline:12px}.tools{gap:7px}}
+
+/* map: halal filter + full screen */
+.mapbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin:10px 0 4px}
+.mapbar .hal{margin:0}
+#mapfs{font-size:.9rem}
+body.hmfull{overflow:hidden}
+body.hmfull #mapv{position:fixed;inset:0;z-index:70;background:var(--bg,#071a2e);overflow:auto}
+body.hmfull #mapv .wrap{max-width:none;padding:10px 14px}
+body.hmfull #mapv h2,body.hmfull #mapsub,body.hmfull .hmhelp,body.hmfull #mapnote{display:none}
+body.hmfull #mapv .band{padding:0}
