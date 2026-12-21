@@ -337,21 +337,46 @@ function nyClose() {   // today's 4:00 pm in New York as a Date
 }
 const dur = ms => { const m = Math.max(1, Math.round(ms / 6e4)), h = Math.floor(m / 60), r = m % 60; return h ? `${h}س${r ? ' ' + r + 'د' : ''}` : `${r}د`; };
 const ksa = (d, day) => d.toLocaleString('ar-u-nu-latn', {timeZone: 'Asia/Riyadh', ...(day ? {weekday: 'long'} : {}), hour: 'numeric', minute: '2-digit'});
+/* trading sessions in New York: pre-market 4:00–9:30, regular 9:30–16:00, after-hours 16:00–20:00 */
+const nyW = new Intl.DateTimeFormat('en-US', {timeZone: 'America/New_York', weekday: 'short', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', hourCycle: 'h23'});
+const nyP = t => Object.fromEntries(nyW.formatToParts(new Date(t)).map(x => [x.type, x.value]));
+const nyDay = t => { const p = nyP(t); return p.year + '-' + p.month + '-' + p.day; };
+function nyAt(t, h, m) {   // the moment it is h:m in New York on t's New York date
+  const p = nyP(t), off = Date.UTC(+p.year, p.month - 1, +p.day, +p.hour, +p.minute) - Math.floor(t / 6e4) * 6e4;
+  return new Date(Date.UTC(+p.year, p.month - 1, +p.day, h, m) - off);
+}
+function session(t = Date.now()) {
+  const p = nyP(t), m = +p.hour * 60 + +p.minute, today = nyDay(t) === nyDay(Date.now());
+  if (/Sat|Sun/.test(p.weekday) || (today && mktHol)) return 'closed';
+  if (m >= 240 && m < 570) return today && mktOpen ? 'reg' : 'pre';
+  if (m >= 570 && m < 960) return today && mktKnown && mktOpen === false && m > 600 ? 'post' : 'reg';
+  if (m >= 960 && m < 1200) return 'post';
+  return 'closed';
+}
+function nextSess(want) {   // first moment from now that the session is `want` (or simply changes, without `want`)
+  let prev = session();
+  for (let t = Math.ceil(Date.now() / 3e5) * 3e5, i = 0; i < 2600; i++, t += 3e5) {
+    const s = session(t);
+    if (s !== prev && (!want || s === want)) return new Date(t);
+    prev = s;
+  }
+  return null;
+}
+const SESS = {pre: 'قبل الافتتاح', reg: 'السوق مفتوح', post: 'بعد الإغلاق', closed: 'السوق مغلق'};
 function mktLabel() {
   if (!mktKnown) return;
-  const el = $('mkt');
-  if (mktOpen) {
-    const c = nyClose(), left = c - Date.now();
-    el.innerHTML = left > 0 ? `<span class="mk1">السوق مفتوح · </span>يقفل بعد ${dur(left)}` : 'السوق مفتوح';
-    el.title = `يقفل ${ksa(c)} بتوقيت السعودية`;
-  } else {
-    let n = nextOpen();
-    if (n && mktHol && n - Date.now() < 18 * 36e5) { const f = new Intl.DateTimeFormat('en-US', {timeZone: 'America/New_York', weekday: 'short'}); let t = +n + 864e5; while (/Sat|Sun/.test(f.format(new Date(t)))) t += 864e5; n = new Date(t); }
-    const left = n ? n - Date.now() : 0;
-    el.innerHTML = !n ? 'السوق مغلق' : left < 864e5 ? `<span class="mk1">السوق مغلق · </span>يفتح بعد ${dur(left)}` : `<span class="mk1">السوق مغلق · </span>يفتح ${ksa(n, 1)}`;
-    el.title = n ? `يفتح ${ksa(n, 1)} بتوقيت السعودية${mktHol ? ' (اليوم عطلة)' : ''}` : '';
+  const el = $('mkt'), s = session(), now = Date.now();
+  const left = d => d ? dur(d - now) : '';
+  if (s === 'reg') { const c = nextSess(); el.innerHTML = `<span class="mk1">السوق مفتوح · </span>يقفل بعد ${left(c)}`; }
+  else if (s === 'pre') { el.innerHTML = `<span class="mk1">قبل الافتتاح · </span><span class="mk2">🌅 </span>يفتح بعد ${left(nextSess('reg'))}`; }
+  else if (s === 'post') { el.innerHTML = `<span class="mk1">بعد الإغلاق · </span><span class="mk2">🌙 </span>ينتهي بعد ${left(nextSess())}`; }
+  else {
+    const n = nextSess('pre'), r = nextSess('reg');
+    el.innerHTML = !n ? 'السوق مغلق' : n - now < 864e5 ? `<span class="mk1">السوق مغلق · </span>التداول المبكر بعد ${left(n)}` : `<span class="mk1">السوق مغلق · </span>يفتح ${ksa(r || n, 1)}`;
   }
-  el.className = 'mkt' + (mktOpen ? ' open' : '');
+  el.title = 'اضغط لمواعيد التداول بتوقيت السعودية';
+  el.className = 'mkt s-' + s + (s === 'reg' ? ' open' : '');
+  window.OTX?.sessUI?.(s);
 }
 setInterval(() => { if (document.visibilityState === 'visible') mktLabel(); }, 30e3);
 
@@ -511,6 +536,7 @@ function fbQuote(s) {
   return true;
 }
 const applyQF = () => {
+  window.OTX?.sessUI?.();
   let n = 0;
   for (const s of new Set([...Object.keys(QF?.q || {}), ...port.map(h => h.s)])) n += fbQuote(s);
   if (!n) return;
@@ -593,7 +619,7 @@ const OT = window.OT = {
   $, esc, f2, sign, fq, store, fh, cached, SK, money, money2, ccy, RATE, mktLabel,
   room() { const now = Date.now(); while (calls.length && now - calls[0] > 60e3) calls.shift(); return 50 - calls.length; }, arName, sharia, badge, loadHist, arc, PAL, closedNote, nextOpen,
   quotes, metric: {}, coName: '',
-  get cur() { return cur; }, get port() { return port; }, get FUND() { return FUND; }, get mktOpen() { return mktOpen; }, get watch() { return watch; }, setWatch(l) { watch = l; store.set('watch', watch); if (cur) starBtn(); drawTick(); },
+  get cur() { return cur; }, get port() { return port; }, get FUND() { return FUND; }, get mktOpen() { return mktOpen; }, get QF() { return QF; }, session, nextSess, nyAt, ksa, dur, SESS, get watch() { return watch; }, setWatch(l) { watch = l; store.set('watch', watch); if (cur) starBtn(); drawTick(); },
 };
 fetch('data/fund.json').then(r => r.ok ? r.json() : null).then(d => { FUND = d; if (!FUND) return; applyQF(); if (!$('secv').hidden) drawList(); if (cur && !$('app').hidden) shariaUI(cur, quotes[cur]?.c); if (!$('pfv').hidden) drawPf(); window.OTX?.fund?.(); }).catch(() => {});
 if (KEY) start(); else showSetup();

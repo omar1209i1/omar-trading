@@ -2,7 +2,9 @@ name: Live quotes
 
 on:
   schedule:
-    - cron: "*/10 13-21 * * 1-5"   # every 10 minutes around US market hours (UTC)
+    # every 10 minutes from the pre-market open (4:00 New York) to the end of after-hours (20:00 New York), in UTC
+    - cron: "*/10 8-23 * * 1-5"
+    - cron: "*/10 0 * * 2-6"
   workflow_dispatch:
 
 permissions:

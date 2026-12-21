@@ -32,7 +32,7 @@ function draw() {
   const w = OT.watch, cur = OT.cur, onCo = !$('app').hidden && cur;
   const rows = w.map((s, i) => {
     const p = px(s), sh = OT.FUND ? OT.badge(OT.sharia(s, p?.c)) : '';
-    return `<li><button class="fvo" data-s="${esc(s)}"><span class="fvn"><b>${esc(name(s))}</b><small class="n">${esc(s)}</small></span>${sh}<span class="fvp"><b class="n">${p ? '$' + f2(p.c) : '…'}</b><small class="n ${p ? (p.dp >= 0 ? 'up' : 'dn') : ''}">${p ? sign(p.dp) : ''}</small></span></button><span class="fva">${i ? `<button class="fvm" data-up="${i}" aria-label="لفوق" title="لفوق">▲</button>` : ''}<button class="fvm" data-rm="${esc(s)}" aria-label="حذف" title="حذف من المفضلة">✕</button></span></li>`;
+    return `<li><button class="fvo" data-s="${esc(s)}"><span class="fvn"><b>${esc(name(s))}</b><small class="n">${esc(s)}</small></span>${sh}<span class="fvp"><b class="n">${p ? '$' + f2(p.c) : '…'}</b><small class="n ${p ? (p.dp >= 0 ? 'up' : 'dn') : ''}">${p ? sign(p.dp) : ''}</small>${(e => e ? `<small class="fvx n" title="${e.kind === 'pre' ? 'قبل الافتتاح' : 'بعد الإغلاق'}">${e.kind === 'pre' ? '🌅' : '🌙'} $${f2(e.p)} <span class="${e.dp >= 0 ? 'up' : 'dn'}">${sign(e.dp)}</span></small>` : '')(X.ext?.(s))}</span></button><span class="fva">${i ? `<button class="fvm" data-up="${i}" aria-label="لفوق" title="لفوق">▲</button>` : ''}<button class="fvm" data-rm="${esc(s)}" aria-label="حذف" title="حذف من المفضلة">✕</button></span></li>`;
   }).join('');
   pan.innerHTML = `<div class="fvh"><h3>★ المفضلة <small class="n">${w.length}</small></h3><button class="fvm" data-x aria-label="إغلاق">✕</button></div>
 ${onCo && !w.includes(cur) ? `<button class="pri fvadd" data-add="${esc(cur)}">+ أضف ${esc(name(cur))} للمفضلة</button>` : ''}

@@ -49,13 +49,22 @@ def quotes():
     for i in range(0, len(syms), 20):
         part = [ysym(t) for t in syms[i:i + 20]]
         try:
-            res = get("https://query1.finance.yahoo.com/v7/finance/spark?symbols=" + ",".join(part) + "&range=1d&interval=1d")["spark"]["result"]
+            res = get("https://query1.finance.yahoo.com/v7/finance/spark?symbols=" + ",".join(part) +
+                      "&range=1d&interval=5m&includePrePost=true")["spark"]["result"]
             for r in res:
-                m = (r.get("response") or [{}])[0].get("meta") or {}
-                t, c = back.get(r["symbol"]), m.get("regularMarketPrice")
-                pc = m.get("chartPreviousClose") or m.get("previousClose")
-                if t and c and pc:
-                    q[t] = [c, pc, m.get("regularMarketTime")]
+                z = (r.get("response") or [{}])[0]
+                m = z.get("meta") or {}
+                t, c, rt = back.get(r["symbol"]), m.get("regularMarketPrice"), m.get("regularMarketTime") or 0
+                pc = m.get("previousClose") or m.get("chartPreviousClose")
+                if not (t and c and pc):
+                    continue
+                q[t] = [c, pc, rt]
+                # last pre-market / after-hours trade, if it came after the regular session's last price
+                ts = z.get("timestamp") or []
+                cl = ((z.get("indicators") or {}).get("quote") or [{}])[0].get("close") or []
+                ext = [(a, b) for a, b in zip(ts, cl) if b and a > rt + 60]
+                if ext:
+                    q[t] += [round(ext[-1][1], 4), ext[-1][0]]
         except Exception as e:
             print("FAILED", part[:3], e, file=sys.stderr)
         time.sleep(0.3)
