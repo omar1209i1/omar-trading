@@ -8,6 +8,14 @@ const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
 };
+/* loading skeletons: shimmering placeholders shaped like the content that's coming */
+const SKL = '<span class="vh">جارٍ التحميل…</span>';
+const SK = {
+  news: (n = 4) => Array.from({length: n}, (_, i) => `<li class="skl" aria-hidden="true"><div><i class="sk" style="width:${92 - i % 3 * 14}%"></i><i class="sk" style="width:${58 + i % 2 * 16}%"></i><i class="sk sm" style="width:110px"></i></div></li>`).join('') + '<li class="vh">جارٍ التحميل…</li>',
+  block: (n = 3) => `<div class="skb">${SKL}${Array.from({length: n}, (_, i) => `<i class="sk" aria-hidden="true" style="width:${96 - i * 17}%"></i>`).join('')}</div>`,
+  inl: () => '<i class="sk ski" aria-hidden="true"></i>',
+};
+document.querySelectorAll('[data-sk]').forEach(el => { el.innerHTML = SK[el.dataset.sk](+el.dataset.n || undefined); });
 let mktOpen = null;
 let KEY = store.get('fh_key', '');
 let watch = store.get('watch', ['AAPL','MSFT','NVDA','AMZN','GOOGL','META','TSLA','JPM']);
@@ -253,7 +261,7 @@ async function show(sym) {
   view('co');
   cur = sym; ticks = []; lastPx = null; $('live').hidden = true;
   $('nm').textContent = arName(sym, sym); $('mt').textContent = sym; $('pr').textContent = '…'; $('ch').textContent = '';
-  $('logo').hidden = true; $('bars').innerHTML = '<p class="sub">جارٍ التحميل…</p>'; $('marg').innerHTML = ''; $('news').innerHTML = '';
+  $('logo').hidden = true; $('bars').innerHTML = SK.block(4); $('marg').innerHTML = ''; $('news').innerHTML = '';
   $('shb').innerHTML = ''; $('shcard').innerHTML = '';
   loadHist(sym).then(() => { if (cur === sym) drawChart(); });
   starBtn(); drawTick(); document.title = arName(sym, sym) + ' · Omar Trading';
@@ -461,7 +469,7 @@ function drawPf() {
     if (val != null) { tv += val; tc += cost; td += (q.d || 0) * h.q; if (FUND && sharia(h.s, p).st === 'ok') okv += val; } else missing++;
     const sc = CO[h.s]?.sec || (FUNDS[h.s] ? 'صناديق المؤشرات' : 'أخرى'); bySec[sc] = (bySec[sc] || 0) + (val ?? cost);
     const pl = val != null ? val - cost : null, plp = pl != null && cost ? pl / cost * 100 : null;
-    return `<tr><td class="nm"><b>${esc(arName(h.s, h.s))}</b><small class="n">${esc(h.s)}</small></td><td data-l="الكمية"><span class="n">${fq(h.q)}</span></td><td data-l="متوسط الشراء"><span class="n">$${f2(h.c)}</span></td><td data-l="السعر الحالي"><span class="n">${p ? '$' + f2(p) : '…'}</span></td><td data-l="القيمة"><span class="n">${val != null ? '$' + f2(val) : '…'}</span></td><td data-l="الربح / الخسارة" class="${pl >= 0 ? 'up' : 'dn'}">${pl != null ? `<b class="n">${pl >= 0 ? '+' : '-'}$${f2(Math.abs(pl))}</b> <small class="n">${sign(plp)}</small>` : ''}</td><td class="ac"><div class="act"><button class="ghost" data-e="${i}">تعديل</button><button class="ghost" data-d="${i}">حذف</button></div></td></tr>`;
+    return `<tr><td class="nm"><b>${esc(arName(h.s, h.s))}</b><small class="n">${esc(h.s)}</small></td><td data-l="الكمية"><span class="n">${fq(h.q)}</span></td><td data-l="متوسط الشراء"><span class="n">$${f2(h.c)}</span></td><td data-l="السعر الحالي">${p ? `<span class="n">$${f2(p)}</span>` : SK.inl()}</td><td data-l="القيمة">${val != null ? `<span class="n">$${f2(val)}</span>` : SK.inl()}</td><td data-l="الربح / الخسارة" class="${pl >= 0 ? 'up' : 'dn'}">${pl != null ? `<b class="n">${pl >= 0 ? '+' : '-'}$${f2(Math.abs(pl))}</b> <small class="n">${sign(plp)}</small>` : ''}</td><td class="ac"><div class="act"><button class="ghost" data-e="${i}">تعديل</button><button class="ghost" data-d="${i}">حذف</button></div></td></tr>`;
   });
   $('pt').innerHTML = `<thead><tr><th>السهم</th><th>الكمية</th><th>متوسط الشراء</th><th>السعر الحالي</th><th>القيمة</th><th>الربح / الخسارة</th><th></th></tr></thead><tbody>${rows.join('') || '<tr><td colspan="7" class="empty">محفظتك فاضية. أضف أول سهم من النموذج تحت: اكتب الرمز والكمية ومتوسط سعر الشراء.</td></tr>'}</tbody>`;
   const pl = tv - tc, plp = tc ? pl / tc * 100 : 0, base = tv - td;
@@ -513,7 +521,7 @@ $('bkload').addEventListener('click', () => {
 
 /* ---------- shared helpers for extra.js ---------- */
 const OT = window.OT = {
-  $, esc, f2, sign, fq, store, fh, cached,
+  $, esc, f2, sign, fq, store, fh, cached, SK,
   room() { const now = Date.now(); while (calls.length && now - calls[0] > 60e3) calls.shift(); return 50 - calls.length; }, arName, sharia, badge, loadHist, arc, PAL, closedNote, nextOpen,
   quotes, metric: {}, coName: '',
   get cur() { return cur; }, get port() { return port; }, get FUND() { return FUND; }, get mktOpen() { return mktOpen; }, get watch() { return watch; },

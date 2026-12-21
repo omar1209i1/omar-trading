@@ -301,3 +301,50 @@ button.hsec:hover{color:var(--ink)}
 .hmtip{position:sticky;bottom:max(12px,env(safe-area-inset-bottom));z-index:5;margin-top:10px;display:flex;align-items:center;gap:10px;background:#13385f;border:1px solid var(--line);border-radius:14px;padding:10px 14px;box-shadow:0 10px 30px rgba(0,0,0,.45)}
 .hmtip>div{flex:1;min-width:0;line-height:1.6}
 .hmtip small{color:var(--mute)}
+
+/* ================= design layer: live background, glass, transitions, skeletons ================= */
+@property --g1{syntax:'<color>';inherits:true;initial-value:#1d5f9e}
+@property --g2{syntax:'<color>';inherits:true;initial-value:#3b3f9a}
+:root{--glass:rgba(14,44,76,.55);--glass2:rgba(16,50,86,.86);--gline:rgba(150,200,255,.14);--ghi:inset 0 1px 0 rgba(255,255,255,.07)}
+html{background:#06182c}
+body{background:transparent;--g1:#1d5f9e;--g2:#3b3f9a;transition:--g1 3s ease,--g2 3s ease}
+body[data-mood=up]{--g1:#0f8a5b;--g2:#1c6aa6}
+body[data-mood=down]{--g1:#9c2c4c;--g2:#47308a}
+body::before,body::after{content:"";position:fixed;z-index:-1;pointer-events:none;border-radius:50%;opacity:.62;will-change:transform}
+body::before{width:80vmax;height:80vmax;top:-30vmax;right:-25vmax;background:radial-gradient(circle,var(--g1) 0,transparent 62%);animation:drift1 28s ease-in-out infinite alternate}
+body::after{width:70vmax;height:70vmax;bottom:-30vmax;left:-25vmax;background:radial-gradient(circle,var(--g2) 0,transparent 62%);animation:drift2 34s ease-in-out infinite alternate}
+@keyframes drift1{to{transform:translate(-16vmax,20vmax) scale(1.12)}}
+@keyframes drift2{to{transform:translate(18vmax,-16vmax) scale(1.1)}}
+
+/* glass surfaces */
+.card2,.ix,.short a,.pform,.hint.closed,.msg.ai,.trn,.strip,.hmtip,.toast,.hm{background:var(--glass);border-color:var(--gline);-webkit-backdrop-filter:blur(18px) saturate(160%);backdrop-filter:blur(18px) saturate(160%);box-shadow:var(--ghi),0 10px 30px rgba(0,0,0,.18)}
+.strip{box-shadow:var(--ghi)}
+.list button,.tick button,.achb{background:rgba(14,44,76,.42);border-color:var(--gline);box-shadow:var(--ghi)}
+.res,dialog{background:var(--glass2);border-color:var(--gline);-webkit-backdrop-filter:blur(22px) saturate(160%);backdrop-filter:blur(22px) saturate(160%);box-shadow:var(--ghi),0 20px 50px rgba(0,0,0,.45)}
+dialog::backdrop{background:rgba(3,12,24,.5);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+input,textarea,.aiform textarea{background:rgba(6,24,44,.55);border-color:var(--gline)}
+.card2:hover,.short a:hover,.ix:hover{border-color:rgba(150,210,255,.3)}
+
+/* smooth page changes and touch feedback */
+@media (prefers-reduced-motion:no-preference){
+  main:not([hidden]){animation:vin .34s cubic-bezier(.2,.7,.2,1)}
+  .short a,.ix,.list button,.tick button,.card2{transition:transform .18s ease,border-color .25s ease,background-color .25s ease}
+  .short a:active,.ix:active,.list button:active,.tick button:active{transform:scale(.97)}
+  button.pri,button.ghost{transition:transform .15s ease,background-color .2s ease,border-color .2s ease}
+  button.pri:active,button.ghost:active{transform:scale(.96)}
+  dialog[open]{animation:pop .26s cubic-bezier(.2,.8,.2,1)}
+}
+@keyframes vin{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+@keyframes pop{from{opacity:0;transform:translateY(10px) scale(.97)}}
+@media (prefers-reduced-motion:reduce){body::before,body::after{animation:none}}
+
+/* loading skeletons */
+.sk{display:block;height:12px;border-radius:6px;background:linear-gradient(90deg,rgba(160,200,255,.07) 25%,rgba(160,200,255,.17) 50%,rgba(160,200,255,.07) 75%);background-size:200% 100%;animation:shim 1.4s linear infinite}
+.sk+.sk{margin-top:10px}
+.sk.sm{height:9px}
+.ski{display:inline-block;width:64px;vertical-align:middle}
+.skb{padding:6px 0}
+.skl>div{flex:1}
+@keyframes shim{from{background-position:100% 0}to{background-position:-100% 0}}
+@media (prefers-reduced-motion:reduce){.sk{animation:none}}
+.vh{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}

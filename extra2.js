@@ -185,7 +185,7 @@ async function showNews() {
   const my = ++nwRun;
   $('nwsum').hidden = nwMode === 'whale' || !X.clKey(); $('nwnote').textContent = '';
   if (nwMode === 'whale') { $('nwai').innerHTML = ''; return X.whaleFeed?.($('nwl'), () => my === nwRun); }
-  $('nwl').innerHTML = '<li class="sub">جارٍ تحميل الأخبار…</li>'; $('nwai').innerHTML = '';
+  $('nwl').innerHTML = OT.SK.news(6); $('nwai').innerHTML = '';
   try { const l = await loadNews(nwMode); if (my !== nwRun) return; nwItems = markNew(nwMode, l); drawNews(); liveLabel(); }
   catch (e) { if (my === nwRun) $('nwl').innerHTML = `<li class="sub">${e.code === 429 ? 'طلبات كثيرة، انتظر دقيقة.' : 'تعذر تحميل الأخبار.'}</li>`; }
 }

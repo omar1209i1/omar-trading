@@ -87,7 +87,7 @@ function drawMap() {
 }
 OTX.map = async function () {
   if (!$('mapf').children[1]) $('mapf').innerHTML += Object.keys(SECTORS).map(s => `<button data-m="${esc(s)}" aria-pressed="false">${esc(s)}</button>`).join('');
-  if (!OT.FUND) { $('hm').innerHTML = '<p class="sub">جارٍ تحميل البيانات…</p>'; return; }
+  if (!OT.FUND) { $('hm').innerHTML = OT.SK.block(6); return; }
   drawMap();
   if (OT.mktOpen === false) return;
   const my = ++mapRun;
@@ -291,14 +291,14 @@ function earnList() {
 OTX.cal = async function () {
   const out = $('calout'), set = calScope === 'mine' ? mine() : new Set(Object.keys(CO));
   if (calMode === 'div') {
-    if (!OT.FUND) { out.innerHTML = '<p class="sub">جارٍ التحميل…</p>'; return; }
+    if (!OT.FUND) { out.innerHTML = OT.SK.block(4); return; }
     const it = [...set].map(t => ({t, d: divInfo(t)})).filter(x => x.d && x.d.next - today() <= 95).sort((a, b) => a.d.next - b.d.next);
     out.innerHTML = it.length ? group(it, x => x.d.next, ({t, d}) => { const p = OT.quotes[t]?.c || F(t)?.close; return `<li><button class="lnk" data-s="${esc(t)}"><b>${esc(OT.arName(t, t))}</b><small class="n">${esc(t)}</small></button><span class="n">$${d.amt} للسهم</span><small>${FREQ[d.freq]}${p ? ' · عائد ' + (d.annual / p * 100).toFixed(2) + '%' : ''}</small></li>`; })
       + '<p class="sub">تواريخ الاستحقاق متوقعة من نمط التوزيعات السابقة، وقد تعلن الشركة تاريخاً مختلفاً.</p>'
       : `<p class="sub">ما فيه توزيعات متوقعة خلال 3 شهور${calScope === 'mine' ? ' لأسهم محفظتك والمتابعة. جرّب "كل الشركات".' : '.'}</p>`;
     return;
   }
-  out.innerHTML = '<p class="sub">جارٍ التحميل…</p>';
+  out.innerHTML = OT.SK.block(5);
   try {
     const list = await earnList();
     if (calMode !== 'earn') return;

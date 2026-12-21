@@ -6,10 +6,11 @@ const X = OTX;
 const IDX = [['SPY', 'S&P 500', 'أكبر 500 شركة'], ['QQQ', 'ناسداك 100', 'شركات التقنية'], ['DIA', 'داو جونز', '30 شركة عملاقة'], ['GLD', 'الذهب', 'صندوق الذهب']];
 const bad = new Set(), last = {};   // last[s] = {c, dp, old}: live quote, or the last daily close when live isn't available
 const cls = v => v >= 0 ? 'up' : 'dn';
+X.idx = () => last;
 function drawIdx() {
   $('hidx').innerHTML = IDX.filter(([s]) => !bad.has(s)).map(([s, n, d]) => {
     const q = last[s];
-    return `<div class="ix${q ? '' : ' off'}"><small>${n}</small><b class="n ${q ? cls(q.dp) : ''}">${q ? sign(q.dp) : '…'}</b><span class="n">${q ? s + ' $' + f2(q.c) : ''}</span><i>${q?.old ? 'آخر إغلاق' : d}</i></div>`;
+    return `<div class="ix${q ? '' : ' off'}"><small>${n}</small><b class="n ${q ? cls(q.dp) : ''}">${q ? sign(q.dp) : ''}</b><span class="n">${q ? s + ' $' + f2(q.c) : ''}</span>${q ? '' : '<i class="sk" style="width:60%;height:18px"></i><i class="sk sm" style="width:80%"></i>'}<i>${q?.old ? 'آخر إغلاق' : d}</i></div>`;
   }).join('');
   const n = $('hidx').children.length; $('hidx').hidden = !n; $('hidx').dataset.n = n;
 }

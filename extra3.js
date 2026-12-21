@@ -51,7 +51,7 @@ function insiders(s) {
 }
 const txRow = (x, sym) => `<li><span class="dt n">${esc(x.d)}</span>${sym ? `<button class="chip" data-s="${esc(sym)}">${esc(OT.arName(sym, sym))}</button>` : ''}<span class="bdg ${x.c > 0 ? 'ok' : 'no'}">${x.c > 0 ? 'شراء' : 'بيع'}</span><b dir="ltr">${esc(x.n)}</b><span class="n">${fq(Math.abs(x.c))} سهم × $${f2(x.p)} = $${big(Math.abs(x.c) * x.p)}</span></li>`;
 async function whales(sym) {
-  const el = $('whale'); el.innerHTML = '<p class="sub">جارٍ التحميل…</p>';
+  const el = $('whale'); el.innerHTML = OT.SK.block(3);
   try {
     const l = await insiders(sym); if (sym !== OT.cur) return;
     if (!l.length) { el.innerHTML = '<p class="sub">ما فيه عمليات شراء أو بيع من المدراء وكبار الملاك في السوق آخر 6 شهور.</p>'; return; }
@@ -67,7 +67,7 @@ async function whales(sym) {
   }
 }
 X.whaleFeed = async (el, alive) => {
-  el.innerHTML = '<li class="sub">جارٍ تحميل عمليات المدراء لأسهمك…</li>';
+  el.innerHTML = OT.SK.news(5);
   const all = [], syms = [...X.mine()].slice(0, 12);
   for (const [i, s] of syms.entries()) {
     try { (await insiders(s)).forEach(x => all.push({...x, s})); } catch (e) { if (e.code === 429) break; if (e.code === 403) { el.innerHTML = '<li class="sub">بيانات المدراء غير متاحة في باقة Finnhub الحالية.</li>'; return; } }
