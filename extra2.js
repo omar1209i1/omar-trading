@@ -146,25 +146,33 @@ function markNew(key, list) {
 const isNew = x => fresh.has(x.id) && Date.now() - fresh.get(x.id) < 20 * 60e3;
 const newB = x => isNew(x) ? '<span class="newb">جديد</span>' : '';
 /* Arabic headlines: translated in small batches with the analyst key, cached on the device */
-const th = store.get('th', {}), thBusy = new Set(), thTried = new Set();
+const th = store.get('th', {}), ts = store.get('ts', {}), thBusy = new Set(), thTried = new Set();
 const thOn = () => !!X.clKey() && store.get('tha', true);
 const AD = s => s.replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
 const head = x => thOn() && th[x.id]
   ? `<a href="${esc(x.u)}" target="_blank" rel="noopener noreferrer">${esc(th[x.id])}</a><small class="en" dir="ltr">${esc(x.h)}</small>`
   : `<a href="${esc(x.u)}" target="_blank" rel="noopener noreferrer" dir="ltr">${esc(x.h)}</a>`;
+/* what happened: an Arabic summary when the analyst key is on, else the source's own summary */
+const what = x => {
+  if (thOn() && ts[x.id]) return `<p class="nws"><b>وش صار:</b> ${esc(ts[x.id])}</p>`;
+  const t = (x.s || '').trim(); if (!t || t.toLowerCase().startsWith(x.h.toLowerCase().slice(0, 40))) return '';
+  return `<p class="nws" dir="ltr">${esc(t.length > 280 ? t.slice(0, 277).replace(/\s+\S*$/, '') + '…' : t)}</p>`;
+};
+X.newsWhat = what;
 async function trHeads(list, redraw) {
   if (!thOn()) return;
-  const need = list.filter(x => x.id && !th[x.id] && !thBusy.has(x.id) && !thTried.has(x.id)).slice(0, 30);
+  const need = list.filter(x => x.id && (!th[x.id] || x.s && !ts[x.id]) && !thBusy.has(x.id) && !thTried.has(x.id)).slice(0, 15);
   if (!need.length) return;
   need.forEach(x => { thBusy.add(x.id); thTried.add(x.id); });
   try {
-    const out = await X.once('ترجم عناوين الأخبار المالية التالية إلى عربية واضحة ومختصرة. اكتب أسماء الشركات بالعربي إذا كان لها اسم عربي معروف، وأبقِ الرموز والأرقام كما هي. اكتب سطراً واحداً لكل عنوان بالصيغة "الرقم: الترجمة" وبنفس الترتيب، ولا تكتب أي شيء آخر.',
-      need.map((x, i) => `${i + 1}: ${x.h}`).join('\n'), null, 'low', 3000);
+    const out = await X.once('لكل خبر مالي من الأخبار التالية: ترجم العنوان إلى عربية واضحة ومختصرة، ثم اكتب "وش صار" في جملة أو جملتين بالعربية البسيطة من الملخص المرفق: ماذا حدث بالضبط، ومن، وكم (الأرقام المهمة)، ولماذا يهم السوق أو السهم. لا تضف أي معلومة غير موجودة في العنوان أو الملخص، ولا تعطِ توصية شراء أو بيع. إذا لم يوجد ملخص اكتب "-" مكان وش صار. اكتب أسماء الشركات بالعربي إذا كان لها اسم عربي معروف، وأبقِ الرموز والأرقام كما هي. اكتب سطراً واحداً لكل خبر بالصيغة "الرقم: العنوان المترجم ||| وش صار" وبنفس الترتيب، ولا تكتب أي شيء آخر.',
+      need.map((x, i) => `${i + 1}: ${x.h}\n   الملخص: ${(x.s || '-').slice(0, 400)}`).join('\n'), null, 'low', 5000);
     let got = 0;
-    for (const m of AD(out).replace(/\*\*/g, '').matchAll(/^\s*(\d+)\s*[:：.\-–)]\s*(.+)$/gm)) { const x = need[+m[1] - 1]; if (x && m[2].trim()) { th[x.id] = m[2].trim(); got++; } }
+    for (const m of AD(out).replace(/\*\*/g, '').matchAll(/^\s*(\d+)\s*[:：.\-–)]\s*(.+)$/gm)) { const x = need[+m[1] - 1]; const [h, w] = m[2].split('|||').map(z => z.trim()); if (x && h) { th[x.id] = h; if (w && w !== '-' && w.length > 8) ts[x.id] = w; got++; } }
     if (!got) return;
     const ks = Object.keys(th); for (const k of ks.slice(0, Math.max(0, ks.length - 400))) delete th[k];
-    store.set('th', th); redraw();
+    for (const k of Object.keys(ts)) if (!th[k]) delete ts[k];
+    store.set('th', th); store.set('ts', ts); redraw();
   } catch {} finally { need.forEach(x => thBusy.delete(x.id)); }
 }
 function drawNews() {
@@ -174,7 +182,7 @@ function drawNews() {
   $('nwl').innerHTML = nwItems.map((x, i) => `<li>
     ${x.img ? `<img src="${esc(x.img)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}
     <div>
-      ${newB(x)}${head(x)}
+      ${newB(x)}${head(x)}${what(x)}
       <p class="nwm">${x.sym ? `<button class="chip" data-s="${esc(x.sym)}">${esc(OT.arName(x.sym, x.sym))}</button>` : ''}<span dir="ltr">${esc(x.src)}</span><span>${ago(x.t)}</span>${has ? `<button class="ghost sm" data-tr="${i}">${th[x.id] && thOn() ? 'التفاصيل بالعربي' : 'ترجم'}</button>` : ''}</p>
       <div class="trn" id="tr${i}" hidden></div>
     </div></li>`).join('') || `<li class="sub">${nwMode === 'mine' ? 'ما فيه أخبار جديدة لأسهمك آخر 4 أيام. أضف أسهم لمحفظتك أو قائمة المتابعة، أو جرّب "أخبار السوق".' : 'ما وصلت أخبار.'}</li>`;
@@ -206,7 +214,7 @@ async function homeNews(el) {
   const draw = (l, mark) => {
     const seen = new Set(); l = l.filter(x => !seen.has(x.h) && seen.add(x.h)).sort((a, b) => b.t - a.t).slice(0, 10);
     if (mark) markNew('home', l);
-    el.innerHTML = l.map(x => `<li><div>${newB(x)}${head(x)}
+    el.innerHTML = l.map(x => `<li><div>${newB(x)}${head(x)}${what(x)}
     <p class="nwm">${x.sym ? `<button class="chip" data-s="${esc(x.sym)}">${esc(OT.arName(x.sym, x.sym))}</button>` : '<span class="chip">السوق</span>'}<span dir="ltr">${esc(x.src)}</span><span>${ago(x.t)}</span></p></div></li>`).join('') || '<li class="sub">ما وصلت أخبار. تأكد من الاتصال وحاول بعد شوي.</li>';
     return l;
   };

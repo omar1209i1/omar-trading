@@ -606,3 +606,8 @@ body.myfull #myv{position:fixed;inset:0;z-index:70;background:var(--bg);overflow
 body.myfull #myv .wrap{max-width:none;padding:14px 18px}
 body.myfull #myv .band{padding:0}
 @media (max-width:560px){.mysum{grid-template-columns:1fr 1fr}.mysum>.mybig:first-child{grid-column:1/-1}.myf{grid-template-columns:1fr 1fr}.mycards{grid-template-columns:1fr}}
+
+.nws{margin:6px 0 0;font-size:14px;line-height:1.7;color:var(--ink2,#c9d6e8);opacity:.9;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.nws b{color:var(--acc,#7cc7ff);font-weight:600}
+.nws[dir=ltr]{text-align:left;font-size:13px}
+#homev .nws{-webkit-line-clamp:3}
