@@ -88,6 +88,7 @@ function drawMap() {
   const n = Object.keys(CO).filter(t => OT.quotes[t]).length;
   $('mapnote').textContent = OT.FUND ? (n ? `الألوان من أسعار السوق وتتحدث كل دقيقتين تقريباً (${n} من ${Object.keys(CO).length} شركة)، والشركات الكبيرة تتحدث أسرع.` : `الألوان من آخر يوم تداول (${dstrY(OT.FUND.f.AAPL?.day || today())}).`) : '';
 }
+OTX.squarify = squarify; OTX.tileColor = tileColor;
 OTX.mapDraw = () => { if (OT.FUND) drawMap(); };
 OTX.map = async function () {
   if (!$('mapf').children[1]) $('mapf').innerHTML += Object.keys(SECTORS).map(s => `<button data-m="${esc(s)}" aria-pressed="false">${esc(s)}</button>`).join('');
