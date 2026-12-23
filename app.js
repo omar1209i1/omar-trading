@@ -295,14 +295,16 @@ async function show(sym) {
   loadHist(sym).then(() => { if (cur === sym) drawChart(); });
   starBtn(); drawTick(); document.title = arName(sym, sym) + ' · Omar Trading';
   try {
-    const [p, q] = await Promise.all([cached('p_' + sym, () => fh('/stock/profile2', {symbol: sym}), 7 * 864e5), fh('/quote', {symbol: sym})]);
+    let [p, q] = await Promise.all([cached('p_' + sym, () => fh('/stock/profile2', {symbol: sym}).catch(() => ({})), 7 * 864e5), fh('/quote', {symbol: sym}).catch(e => { if (!CO[sym] && !FUNDS[sym]) throw e; return null; })]);
     if (my !== curLoad) return;
+    p ||= {};
+    if ((!q || !q.c) && (CO[sym] || FUNDS[sym]) && fbQuote(sym)) q = {...quotes[sym], o: 0, h: 0, l: 0};   // newly listed or missing on the live feed: use our own price file
     if (!q || !q.c) { $('nm').textContent = 'لم نجد الرمز ' + sym; $('pr').textContent = '—'; return; }
     $('nm').textContent = arName(sym, p.name);
     $('mt').textContent = [sym, CO[sym]?.sec || p.finnhubIndustry, p.exchange?.split(/[ ,]/)[0]].filter(Boolean).join(' · ');
     if (p.logo) { $('logo').src = p.logo; $('logo').hidden = false; }
     quotes[sym] = q; priceUpdate(q.c, q); drawChart(); shariaUI(sym, q.c);
-    $('day').innerHTML = `<span>الافتتاح <b class="n">$${f2(q.o)}</b></span><span>أعلى اليوم <b class="n">$${f2(q.h)}</b></span><span>أدنى اليوم <b class="n">$${f2(q.l)}</b></span><span>إغلاق أمس <b class="n">$${f2(q.pc)}</b></span>`;
+    $('day').innerHTML = !q.o ? '' : `<span>الافتتاح <b class="n">$${f2(q.o)}</b></span><span>أعلى اليوم <b class="n">$${f2(q.h)}</b></span><span>أدنى اليوم <b class="n">$${f2(q.l)}</b></span><span>إغلاق أمس <b class="n">$${f2(q.pc)}</b></span>`;
     openWS(sym);
     const to = new Date(), from = new Date(Date.now() - 10 * 864e5);
     const [m, f, n] = await Promise.allSettled([
