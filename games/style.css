@@ -54,7 +54,7 @@ input,select,textarea{width:100%;min-height:48px;border:2px solid transparent;bo
 .cell:focus-visible{outline:none}.cell:focus-visible path{stroke:var(--dot);stroke-width:7}
 @media(hover:hover){.cell:not(.t1):not(.t2):hover path{fill:#ffd9e4}.vals button:enabled:hover{background:#160415}}
 
-.veil{position:fixed;inset:0;z-index:5;background:var(--bg);overflow:auto;display:grid;grid-template-rows:auto 1fr}
+.veil{padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom);position:fixed;inset:0;z-index:5;background:var(--bg);overflow:auto;display:grid;grid-template-rows:auto 1fr}
 .sheet{width:100%;max-width:900px;margin:auto;padding:20px max(16px,3vw) 30px;display:grid;gap:20px;text-align:center;outline:none}
 .from{display:flex;align-items:center;justify-content:center;gap:12px;font:26px/1.1 Lalezar,Tahoma,sans-serif}.from b{background:var(--cream);color:var(--ink);border-radius:12px;padding:8px 16px 5px;font-weight:400}
 .q{font-size:clamp(25px,4.600vw,44px);font-weight:700;line-height:1.45;text-wrap:balance;overflow-wrap:anywhere}

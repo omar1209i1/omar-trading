@@ -49,11 +49,16 @@ const ICON_HEX = `<svg viewBox="0 0 116 110" aria-hidden="true">${[[38, 24, "ع"
 /* ---------- الشاشات ---------- */
 const catOk = c => [200, 400, 600].every(v => count({ c, v }) >= 2);
 const lettersOk = () => E.ABC.filter(l => count({ l }) >= 2);
+/* التثبيت: يطلع فقط في نسخة الويب، ويختفي إذا انفتح كتطبيق */
+const inClaude = !!window.claude || self !== top, standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1;
+let installEv = null;
+const installBox = () => inClaude || standalone || !(installEv || ios) ? "" : `<div class="resume row between" style="margin:16px 0 0"><span><b>ثبّت التطبيق على جوالك</b>${installEv ? "" : "<br>من سفاري: اضغط زر المشاركة، ثم \"إضافة إلى الشاشة الرئيسية\""}</span>${installEv ? '<button class="btn" data-act="install">تثبيت</button>' : ""}</div>`;
 const V = {
   home: () => `${SCENE}<div class="hero"><h1>حيّاكم في مجلس عمر</h1><p class="soft">فريقين، شاشة وحدة، وكل سؤال يطلع مرة وحدة بس</p></div>
   ${S.game ? `<div class="resume row between"><b>عندكم لعبة ما كملت: ${S.game.type === "cats" ? "تحدي الفئات" : "لوحة الحروف"}</b><button class="btn" data-act="resume">كمّل اللعبة</button></div>` : ""}
   <div class="games"><button class="game a" data-act="setup" data-k="cats"><span><h2>تحدي الفئات</h2>6 فئات، 36 سؤال، ونقاط من 200 إلى 600</span>${ICON_CATS}</button>
-  <button class="game b" data-act="setup" data-k="hex"><span><h2>لوحة الحروف</h2>جاوب بالحرف ووصّل طرفك قبل خصمك</span>${ICON_HEX}</button></div>`,
+  <button class="game b" data-act="setup" data-k="hex"><span><h2>لوحة الحروف</h2>جاوب بالحرف ووصّل طرفك قبل خصمك</span>${ICON_HEX}</button></div>${installBox()}`,
   setup: () => {
     const cats = S.kind === "cats"; S.pick = S.pick.filter(catOk);
     return `<div class="stack"><h1>${cats ? "تحدي الفئات" : "لوحة الحروف"}</h1>
@@ -165,6 +170,7 @@ function startGame(kind) {
   S.view = "play"; render(true);
 }
 const act = {
+  async install() { const e = installEv; installEv = null; if (e) { e.prompt(); await e.userChoice; } render(); },
   home() { S.view = "home"; render(true); }, bank() { S.view = "bank"; render(true); }, resume() { S.view = "play"; render(true); },
   setup(d) { S.kind = d.k; S.view = "setup"; render(true); },
   secs(d) { P.secs = +d.n; saveP(); render(); }, need(d) { S.need = +d.n; render(); },
@@ -255,6 +261,12 @@ async function connect() {
     have.forEach(q => { if (q && q.q && q.a && !E.isDup(bank(), q)) P.extra.push(q); });
     db = d; store(KEY, P); await sync(); if (!all.metadata?.fromCache) pushExtra(mine);
   } catch {}
+}
+addEventListener("beforeinstallprompt", e => { e.preventDefault(); installEv = e; if (S.view === "home") render(); });
+addEventListener("appinstalled", () => { installEv = null; if (S.view === "home") render(); });
+if (!inClaude) {
+  navigator.serviceWorker?.register("sw.js").catch(() => {});
+  navigator.storage?.persist?.().catch(() => {}); // عشان المتصفح ما يمسح سجل الأسئلة
 }
 render(); connect();
 }
