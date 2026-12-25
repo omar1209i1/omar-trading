@@ -34,8 +34,7 @@ test("الفوز في لوحة الحروف: أ من فوق لتحت، ب من �
   const h = Array(25).fill(0); [10, 11, 12, 13, 14].forEach(i => h[i] = 2); assert.ok(E.winPath(h, 2)); assert.equal(E.winPath(h, 1), null);
   const g = Array(25).fill(0); [0, 6, 12, 18, 24].forEach(i => g[i] = 1); assert.equal(E.winPath(g, 1), null);
 });
-test("كلمات الشفرة فريدة وتركب في الخانة", () => {
-  const { WORDS } = require("../words.js"); const seen = {};
-  for (const w of WORDS) { assert.ok(w.length <= 9, w); assert.ok(!seen[E.norm(w)], "مكرر: " + w); seen[E.norm(w)] = 1; }
-  assert.ok(WORDS.length >= 400, String(WORDS.length));
+test("سوالف برا السالفة فريدة وتكفي 8 خيارات", () => {
+  const { SALFA } = require("../words.js"), s = {};
+  for (const [c, l] of Object.entries(SALFA)) { assert.ok(l.length >= 30, c + l.length); for (const w of l) { assert.ok(w && !s[w], "مكرر: " + w); s[w] = 1; } }
 });
