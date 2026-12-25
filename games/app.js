@@ -7,13 +7,13 @@ let storageOk = true;
 const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { storageOk = false; } };
 
 /* P: الدائم (سجل الأسئلة المحروقة والأسئلة المضافة). S: الجلسة واللعبة الحالية. */
-const P = load(KEY, { epoch: 0, seen: [], extra: [], names: ["", ""], secs: 60, box: true, players: ["", "", "", ""] });
+const P = load(KEY, { epoch: 0, seen: [], extra: [], names: ["", ""], secs: 60, box: true, fr: 0, players: ["", "", "", ""] });
 // النسخة الأولى كانت تعبي أسماء جاهزة، نفضيها إذا ما غيرها المستخدم
 P.names = P.names.map((n, i) => n === ["فريق النشامى", "فريق الذيابة"][i] ? "" : n);
 const nm = i => P.names[i] || ["الفريق الأول", "الفريق الثاني"][i];
 let seen = new Set(P.seen);
 let S = load(GKEY, { view: "home", game: null, pick: [], need: 1 });
-if (S.game && !["cats", "hex", "out"].includes(S.game.type)) S.game = null; // ألعاب انشالت
+if (S.game && !["cats", "hex", "out", "feud"].includes(S.game.type)) S.game = null; // ألعاب انشالت
 let hist = [], sampler = null, busy = false, resetArm = false, draft = { t: "c:" + E.CAT_NAMES[0], v: "200", q: "", a: "" };
 const bank = () => E.BANK.concat(P.extra.map(E.make));
 const byId = id => bank().find(q => q.id === id);
@@ -95,6 +95,60 @@ function outView() {
     <button class="btn main big" data-act="outagain">سالفة ثانية</button><div class="row center"><button class="btn" data-act="outsetup">غيّروا اللاعبين أو القسم</button><button class="btn" data-act="quit">الرئيسية</button></div>`);
 }
 
+const ICON_FEUD = `<svg viewBox="0 0 116 110" aria-hidden="true">${[0, 1, 2].map(i => `<rect y="${i * 27}" width="116" height="23" rx="6" fill="${i === 1 ? "#2b0d29" : "#fff7ea"}"/><path d="${hexPath(100, 11.5 + i * 27, 10)}" fill="#ff8a1f"/><text x="100" y="${17 + i * 27}" text-anchor="middle" font-family="Lalezar" font-size="15" fill="#2b0d29">${i + 1}</text>${i === 1 ? "" : `<path d="M20 ${11.5 + i * 27}h58" stroke="#54204f" stroke-width="6" stroke-linecap="round"/>`}`).join("")}<g stroke="#d8412f" stroke-width="7" stroke-linecap="round">${[24, 58, 92].map(x => `<path d="M${x - 8} 88l16 16M${x + 8} 88l-16 16"/>`).join("")}</g></svg>`;
+
+/* ---------- وش قالوا؟ (تجربة) ----------
+   المراحل: buzz (مين أسرع)، face (المواجهة)، play (3 أغلاط)، steal (محاولة وحدة)، end، over */
+const FROUNDS = 4, fid = q => `f${P.fr || 0}:${q}`, feudLeft = () => FEUD.map((f, i) => i).filter(i => !seen.has(fid(FEUD[i].q)));
+function feudRound(g) {
+  const d = load(KEY, P); if (d.epoch === P.epoch) d.seen.forEach(i => seen.add(i));
+  const f = mix(feudLeft())[0]; seen.add(fid(FEUD[f].q)); saveP(); hist = [];
+  Object.assign(g, { f, stage: "buzz", up: Array(6).fill(null), x: 0, miss: [], txt: "", won: null, bank: 0, last: null });
+}
+function startFeud() {
+  if (feudLeft().length < FROUNDS) { S.kind = "feud"; S.view = "setup"; return render(true); }
+  S.game = { type: "feud", open: null, r: 1, score: [0, 0], turn: 0 }; feudRound(S.game); S.view = "play"; render(true);
+}
+const feudMul = g => g.r === FROUNDS ? 2 : 1, feudSum = g => FEUD[g.f].a.reduce((s, a, i) => s + (g.up[i] === 1 ? a.p : 0), 0) * feudMul(g);
+function feudSetup() {
+  const l = feudLeft().length;
+  return `<div class="stack"><h1>وش قالوا؟ <span class="tag">تجربة</span></h1>
+    <div class="names"><label class="a">الفريق الأول<input id="n0" maxlength="24" placeholder="اكتب الاسم" autocomplete="off" value="${esc(P.names[0])}"></label><label class="b">الفريق الثاني<input id="n1" maxlength="24" placeholder="اكتب الاسم" autocomplete="off" value="${esc(P.names[1])}"></label></div>
+    <ol class="rules"><li>خلوا الجوال في النص. يطلع السؤال، واللي يضغط لونه أول فريقه يجاوب أول.</li><li>دوّروا الأجوبة اللي يقولها أغلب الناس، واكتبوها.</li><li>كل جواب مو موجود عليه غلطة. بعد 3 أغلاط، الخصم له محاولة وحدة يسرق فيها النقاط.</li><li>${FROUNDS} جولات، والأخيرة بدبل النقاط.</li></ol>
+    ${l < FROUNDS ? `<p><b>خلصت أسئلة التجربة.</b> إذا بديتوها من جديد بترجع لكم نفس الأسئلة.</p><button class="btn main big wide" data-act="refeud">ابدؤوا أسئلة التجربة من جديد</button>` : `<button class="btn main big wide" data-act="start">يلا نبدأ</button>`}
+    <p class="soft">فيها ${FEUD.length} سؤال للتجربة. النقاط تقديرية، مو استبيان حقيقي.</p></div>`;
+}
+function feudView() {
+  const g = S.game, f = FEUD[g.f], t = g.turn, end = g.stage === "end";
+  const quit = `<div class="row tools">${end ? "" : `<button class="btn" data-act="undo">تراجع</button>`}<button class="btn" data-act="outquit">إنهاء اللعبة</button></div>`;
+  if (g.stage === "over") { const s = g.score, w = s[0] === s[1] ? -1 : s[0] > s[1] ? 0 : 1; return `<div class="winner ${w < 0 ? "c" : T[w]}" style="margin-bottom:14px"><h1>${w < 0 ? "تعادل!" : "مبروك " + esc(nm(w))}</h1></div>${feudScore(g)}<div class="row center"><button class="btn main big" data-act="again">لعبة جديدة</button><button class="btn big" data-act="quit">الرئيسية</button></div>`; }
+  if (g.stage === "buzz") return `<div class="buzz"><button class="a flip" data-act="buzz" data-i="0"><b>${esc(nm(0))}</b>اضغط هنا</button><div><p class="flip">${f.q}</p><p>${f.q}</p></div><button class="b" data-act="buzz" data-i="1"><b>${esc(nm(1))}</b>اضغط هنا</button></div>`;
+  const msg = { face: `${esc(nm(t))} يجاوب`, play: `${esc(nm(t))} يكمّل`, steal: `${esc(nm(t))}، محاولة وحدة للسرقة!` }[g.stage];
+  return feudScore(g) + `<p class="soft" style="text-align:center">الجولة ${g.r} من ${FROUNDS}${feudMul(g) > 1 ? "، دبل النقاط" : ""}</p><h2 class="fq">${f.q}</h2>
+  ${end ? `<div class="winner ${T[g.won]} slim"><h2>${esc(nm(g.won))} ياخذ ${g.bank}</h2></div>` : `<form id="feudf" class="ask"><b>${msg}</b><div><input id="ftxt" maxlength="40" autocomplete="off" enterkeyhint="done" placeholder="اكتبوا الجواب" value="${esc(g.txt)}"><button class="btn big ${T[t]}">جاوب</button></div></form>`}
+  <div class="strikes" aria-label="الأغلاط ${g.x} من 3">${[0, 1, 2].map(i => `<i class="${i < g.x ? "on" : ""}">×</i>`).join("")}<b>في البنك ${end ? g.bank : feudSum(g)}</b></div>
+  <div class="fboard">${f.a.map((a, i) => g.up[i] || end ? `<div class="${g.up[i] ? "" : "late"} ${g.last === i ? "new" : ""}"><b>${a.t}</b><span>${a.p}</span></div>` : `<div class="shut"><svg viewBox="0 0 40 44" aria-label="جواب ${i + 1}"><path d="${hexPath(20, 22, 20)}" fill="#ff8a1f"/><text x="20" y="30" text-anchor="middle" font-family="Lalezar" font-size="24" fill="#2b0d29">${i + 1}</text></svg></div>`).join("")}</div>
+  ${end && g.miss.some(m => !m.ok) && g.up.some(u => !u) ? `<div class="stack fix"><b>جوابكم كان صح وما عرفه التطبيق؟</b>${g.fix == null ? `<div class="row center">${g.miss.map((m, i) => m.ok ? "" : `<button class="btn ${T[m.t]}" data-act="ffix" data-i="${i}">${esc(m.s)}</button>`).join("")}</div>` : `<p>"${esc(g.miss[g.fix].s)}" نفس أي جواب؟</p><div class="row center">${f.a.map((a, i) => g.up[i] ? "" : `<button class="btn" data-act="ffixto" data-i="${i}">${a.t}</button>`).join("")}<button class="btn" data-act="ffix" data-i="">إلغاء</button></div>`}</div>` : ""}
+  ${end ? `<button class="btn main big wide" data-act="fnext" style="margin-top:16px">${g.r < FROUNDS ? "الجولة التالية" : "النتيجة"}</button>` : ""}` + quit;
+}
+const feudScore = g => `<div class="score">${[0, 1].map(i => `<div class="team ${T[i]} ${g.stage === "over" || g.turn === i ? "on" : ""}"><strong>${esc(nm(i))}</strong><span class="n">${g.score[i]}</span></div>`).join("")}</div>`;
+function feudEnd(w) { const g = S.game; g.bank = feudSum(g); g.won = w; g.score[w] += g.bank; g.stage = "end"; g.fix = null; beep(523, 659, 784); }
+function feudAnswer(s) {
+  const g = S.game, f = FEUD[g.f]; if (!s) return;
+  const i = feudMatch(s, f.a); if (i >= 0 && g.up[i]) { g.txt = ""; render(); return toast(`"${f.a[i].t}" انكشف من قبل، جربوا غيره`); }
+  g.txt = s; snap(); g.txt = ""; g.last = null;
+  if (i >= 0) {
+    g.up[i] = 1; g.last = i; beep(523, 784);
+    if (g.stage === "steal") feudEnd(g.turn); else { g.stage = "play"; if (g.up.every(Boolean)) feudEnd(g.turn); }
+  } else {
+    g.miss.push({ t: g.turn, s, st: g.stage }); beep(220, 165); toast(`"${s}" مو موجود`);
+    if (g.stage === "face") g.turn = 1 - g.turn;
+    else if (g.stage === "steal") feudEnd(1 - g.turn);
+    else if (++g.x === 3) { g.stage = "steal"; g.turn = 1 - g.turn; }
+  }
+  render(); $("#ftxt")?.focus({ preventScroll: true });
+}
+
 /* ---------- الشاشات ---------- */
 // فئات الكلمة السرية: واحد يشوف الكلمة لحاله، وبعدها يبدأ الوقت
 const SECRET = { "ولا كلمة": "مثّلها بدون ولا كلمة ولا صوت", "مثّل الفيلم": "مثّل اسم الفيلم أو المسلسل بدون كلام", "ارسمها": "ارسمها على ورقة، بدون حروف ولا أرقام", "كلمات ممنوعة": "اشرحها لفريقك بدون ما تقول الكلمة ولا الممنوعات" };
@@ -145,12 +199,14 @@ const installBox = () => inClaude || standalone || !(installEv || ios) ? "" : `<
 const timeBox = () => `<div class="stack" style="gap:8px"><b>وقت السؤال بالثواني</b><div class="seg four">${[30, 45, 60, 90].map(n => `<button data-act="secs" data-n="${n}" aria-pressed="${P.secs === n}">${n}</button>`).join("")}</div></div>`;
 const V = {
   home: () => `${SCENE}<div class="hero"><h1>حيّاكم في مجلس عمر</h1><p class="soft">شاشة وحدة، وكل سؤال يطلع مرة وحدة بس</p></div>
-  ${S.game ? `<div class="resume row between"><b>عندكم لعبة ما كملت: ${({ cats: "تحدي الفئات", hex: "لوحة الحروف", out: "برا السالفة" })[S.game.type]}</b><button class="btn" data-act="resume">كمّل اللعبة</button></div>` : ""}
+  ${S.game ? `<div class="resume row between"><b>عندكم لعبة ما كملت: ${({ cats: "تحدي الفئات", hex: "لوحة الحروف", out: "برا السالفة", feud: "وش قالوا؟" })[S.game.type]}</b><button class="btn" data-act="resume">كمّل اللعبة</button></div>` : ""}
   <div class="games"><button class="game a" data-act="setup" data-k="cats"><span><h2>تحدي الفئات</h2>6 فئات، 36 سؤال، ونقاط من 200 إلى 600</span>${ICON_CATS}</button>
   <button class="game b" data-act="setup" data-k="hex"><span><h2>لوحة الحروف</h2>جاوب بالحرف ووصّل طرفك قبل خصمك</span>${ICON_HEX}</button>
-  <button class="game c" data-act="setup" data-k="out"><span><h2>برا السالفة</h2>كلكم تعرفون السالفة إلا واحد، اكشفوه. من 3 إلى 12</span>${ICON_OUT}</button></div>${installBox()}`,
+  <button class="game c" data-act="setup" data-k="out"><span><h2>برا السالفة</h2>كلكم تعرفون السالفة إلا واحد، اكشفوه. من 3 إلى 12</span>${ICON_OUT}</button>
+  <button class="game d" data-act="setup" data-k="feud"><span><h2>وش قالوا؟ <span class="tag">تجربة</span></h2>دوّروا الأجوبة اللي يقولها أغلب الناس</span>${ICON_FEUD}</button></div>${installBox()}`,
   setup: () => {
     if (S.kind === "out") return outSetup();
+    if (S.kind === "feud") return feudSetup();
     const cats = S.kind === "cats"; S.kit ||= [[...KIT], [...KIT]]; const kitOk = S.kit.every(k => k.length === 3); S.pick = S.pick.filter(catOk);
     return `<div class="stack"><h1>${cats ? "تحدي الفئات" : "لوحة الحروف"}</h1>
     <div class="names"><label class="a">الفريق الأول<input id="n0" maxlength="24" placeholder="اكتب الاسم" autocomplete="off" value="${esc(P.names[0])}"></label><label class="b">الفريق الثاني<input id="n1" maxlength="24" placeholder="اكتب الاسم" autocomplete="off" value="${esc(P.names[1])}"></label></div>
@@ -164,7 +220,7 @@ const V = {
       <p class="soft">الفريق البرتقالي يوصل من فوق لتحت، والفريق الفيروزي يوصل من الجنب للجنب. الجواب لازم يبدأ بحرف الخلية، بدون حساب "ال" التعريف.</p>`}
     <div class="${cats ? "dock" : ""}">${cats ? `<div class="tray" aria-label="الفئات المختارة">${[0, 1, 2, 3, 4, 5].map(i => S.pick[i] ? `<button data-act="cat" data-c="${S.pick[i]}" aria-label="شيل ${S.pick[i]}">${ART(S.pick[i])}</button>` : "<i></i>").join("")}</div>` : ""}<button class="btn main big wide" data-act="start" ${cats && (S.pick.length !== 6 || !kitOk) ? "disabled" : ""}>${cats && S.pick.length < 6 ? `اختاروا ${6 - S.pick.length} بعد` : cats && !kitOk ? "كمّلوا وسائل المساعدة" : "يلا نبدأ"}</button></div></div>`;
   },
-  play: () => S.game ? (S.game.type === "out" ? outView() : S.game.type === "cats" ? catsView() : hexView()) : V.home(),
+  play: () => S.game ? (S.game.type === "out" ? outView() : S.game.type === "feud" ? feudView() : S.game.type === "cats" ? catsView() : hexView()) : V.home(),
   settings: () => `<div class="stack"><h1>الإعدادات</h1>${timeBox()}
     <div class="stack" style="gap:8px"><b>المربع المفاجأة</b><div class="seg">${[[1, "شغال"], [0, "طافي"]].map(([n, t]) => `<button data-act="boxes" data-n="${n}" aria-pressed="${P.box === !!n}">${t}</button>`).join("")}</div><p class="soft">مربعين مخفيين في تحدي الفئات. التغيير يبدأ من اللعبة الجاية.</p></div>
     <button class="line" data-act="bank"><span><b>بنك الأسئلة</b><br><span class="soft">باقي ${bank().filter(q => !seen.has(q.id)).length} سؤال ما طلع لكم. من هنا تزيدون أسئلة أو تمسحون السجل.</span></span><span aria-hidden="true">‹</span></button></div>`,
@@ -207,7 +263,7 @@ function hexView() {
 
 function modal() {
   const g = S.game, o = S.view === "play" && g && g.open;
-  if (S.view !== "play" || !g || g.type === "out" || !(o || g.win || g.over)) return "";
+  if (S.view !== "play" || !g || ["out", "feud"].includes(g.type) || !(o || g.win || g.over)) return "";
   const wrap = x => `<div class="veil" role="dialog" aria-modal="true"><div class="sadu"></div><div class="sheet" tabindex="-1">${x}</div></div>`;
   if (g.over) {
     const s = g.type === "cats" ? g.score : g.wins, w = s[0] === s[1] ? -1 : s[0] > s[1] ? 0 : 1;
@@ -278,6 +334,7 @@ function newLetters() {
 }
 function startGame(kind) {
   if (kind === "out") return startOut();
+  if (kind === "feud") return startFeud();
   hist = [];
   if (kind === "cats") {
     if (S.pick.length !== 6 || !S.pick.every(catOk)) { S.kind = kind; S.view = "setup"; render(true); return; }
@@ -309,6 +366,16 @@ const act = {
   fold(d) { const i = +d.i, a = S.shut || []; S.shut = a.includes(i) ? a.filter(x => x !== i) : [...a, i]; render(); },
   rand() { S.pick = mix(E.CAT_NAMES.filter(catOk)).slice(0, 6); if (S.pick.length < 6) toast("باقي أقل من 6 فئات كاملة. زيدوا أسئلة من الإعدادات."); render(); },
   start() { startGame(S.kind); },
+  refeud() { P.fr = (P.fr || 0) + 1; saveP(); render(); },
+  buzz(d) { const g = S.game; g.turn = +d.i; g.stage = "face"; beep(784); render(true); $("#ftxt")?.focus({ preventScroll: true }); },
+  ffix(d) { S.game.fix = d.i === "" ? null : +d.i; render(); },
+  ffixto(d) {
+    // جواب سرقة صح: البنك كله ينتقل. غيره: نقاط الجواب تنضاف لصاحبه
+    const g = S.game, m = g.miss[g.fix], i = +d.i, p = FEUD[g.f].a[i].p * feudMul(g); g.up[i] = 2; m.ok = true; g.fix = null;
+    if (m.st === "steal" && g.won !== m.t) { g.score[g.won] -= g.bank; g.won = m.t; g.bank += p; g.score[m.t] += g.bank; } else g.score[m.t] += p;
+    beep(523, 784); render(); toast(`انضافت ${p} نقطة لـ ${nm(m.t)}`);
+  },
+  fnext() { const g = S.game; if (g.r < FROUNDS) { g.r++; feudRound(g); } else { g.stage = "over"; beep(523, 659, 784, 1047); } render(true); },
   padd() { P.players.push(""); saveP(); render(); $(`[data-p="${P.players.length - 1}"]`).focus(); }, pdel(d) { P.players.splice(+d.i, 1); saveP(); render(); }, salfa(d) { S.salfa = d.c; render(); },
   outnext() {
     const g = S.game, last = g.i === g.ps.length - 1;
@@ -390,10 +457,11 @@ const act = {
 };
 document.addEventListener("click", e => { const b = e.target.closest("[data-act]"); if (b && !b.disabled) act[b.dataset.act](b.dataset); });
 document.addEventListener("keydown", e => { const c = e.target.closest && e.target.closest(".cell[tabindex]"); if (c && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); act.cell(c.dataset); } });
-document.addEventListener("input", e => { const t = e.target; if (t.id === "n0" || t.id === "n1") { const i = +t.id[1]; P.names[i] = t.value.trim(); saveP(); } if (t.dataset.p) { P.players[+t.dataset.p] = t.value.trim(); saveP(); } if (/^f[tvqa]$/.test(t.id)) draft[t.id[1]] = t.value; });
+document.addEventListener("input", e => { const t = e.target; if (t.id === "n0" || t.id === "n1") { const i = +t.id[1]; P.names[i] = t.value.trim(); saveP(); } if (t.id === "ftxt") { S.game.txt = t.value; saveS(); } if (t.dataset.p) { P.players[+t.dataset.p] = t.value.trim(); saveP(); } if (/^f[tvqa]$/.test(t.id)) draft[t.id[1]] = t.value; });
 document.addEventListener("change", e => { if (e.target.id === "ft") render(); });
 document.addEventListener("submit", e => {
-  e.preventDefault(); const [k, n] = draft.t.split(":"), q = { ...(k === "l" ? { l: n } : { c: n, v: +draft.v }), q: draft.q.trim(), a: draft.a.trim() };
+  e.preventDefault(); if (e.target.id === "feudf") return feudAnswer($("#ftxt").value.trim());
+  const [k, n] = draft.t.split(":"), q = { ...(k === "l" ? { l: n } : { c: n, v: +draft.v }), q: draft.q.trim(), a: draft.a.trim() };
   if (!q.q || !q.a) return toast("اكتب السؤال والجواب");
   if (k === "l" && !E.startsWith(q.a, n)) return toast(`الجواب لازم يبدأ بحرف ${n}`);
   if (E.isDup(bank(), q)) return toast("هذا السؤال أو جوابه موجود من قبل في نفس المكان");

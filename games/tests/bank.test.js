@@ -38,3 +38,8 @@ test("سوالف برا السالفة فريدة وتكفي 8 خيارات", ()
   const { SALFA } = require("../words.js"), s = {};
   for (const [c, l] of Object.entries(SALFA)) { assert.ok(l.length >= 30, c + l.length); for (const w of l) { assert.ok(w && !s[w], "مكرر: " + w); s[w] = 1; } }
 });
+test("وش قالوا؟: كل جواب وكلماته ترجع لنفس الخانة", () => {
+  global.E = E; const { FEUD, feudMatch } = require("../feud.js");
+  assert.equal(new Set(FEUD.map(f => f.q)).size, FEUD.length);
+  for (const f of FEUD) { assert.equal(f.a.length, 6, f.q); f.a.forEach((a, i) => { for (const k of [a.t, ...a.k]) assert.equal(feudMatch(k.replace("+", " "), f.a), i, f.q + " " + k); }); }
+});
