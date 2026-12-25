@@ -18,7 +18,6 @@ main{max-width:1160px;margin:auto;padding:clamp(18px,3vw,34px) max(16px,3vw) 48p
 .btn.big{font-size:22px;min-height:56px}
 .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.between{justify-content:space-between}
 .stack{display:grid;gap:18px}.soft{color:var(--soft)}
-.sign{display:flex;align-items:center;justify-content:center;gap:8px;font:19px/1 Lalezar,Tahoma,sans-serif;margin-top:26px;color:var(--soft)}.sign::after{content:"";width:9px;height:9px;border-radius:50%;background:var(--dot)}
 
 .scene{display:block;width:calc(100% + 2*max(16px,3vw));margin:calc(-1*clamp(18px,3vw,34px)) calc(-1*max(16px,3vw)) 0;height:clamp(190px,34vw,350px)}
 .hero{text-align:center;margin:18px 0 20px}.hero p{margin-top:6px}

@@ -45,7 +45,6 @@ ${[[330, 118, "س", "#ff8a1f"], [430, 90, "ج", "#fff7ea"], [770, 90, "ح", "#ff
 </svg>`;
 const ICON_CATS = `<svg viewBox="0 0 116 110" aria-hidden="true">${[0, 1, 2].map(c => `<rect x="${c * 40}" width="36" height="22" rx="5" fill="#2b0d29"/>` + [0, 1, 2].map(r => `<rect x="${c * 40}" y="${27 + r * 28}" width="36" height="24" rx="5" fill="${(c + r) % 3 == 1 ? "#ff5c8a" : "#fff7ea"}"/><text x="${c * 40 + 18}" y="${45 + r * 28}" text-anchor="middle" font-family="Lalezar" font-size="17" fill="#2b0d29">${(r + 1) * 200}</text>`).join("")).join("")}</svg>`;
 const ICON_HEX = `<svg viewBox="0 0 116 110" aria-hidden="true">${[[38, 24, "ع", "#ff8a1f"], [78, 24, "م", "#fff7ea"], [18, 57, "ر", "#fff7ea"], [58, 57, "ن", "#ff8a1f"], [98, 57, "ك", "#fff7ea"], [38, 90, "ل", "#ff8a1f"], [78, 90, "ب", "#fff7ea"]].map(([x, y, t, c]) => `<path d="${hexPath(x, y, 21)}" fill="${c}"/><text x="${x}" y="${y + 7}" text-anchor="middle" font-family="Lalezar" font-size="22" fill="#2b0d29">${t}</text>`).join("")}</svg>`;
-const SIGN = `<div class="sign">من مجلس عمر</div>`;
 
 /* ---------- الشاشات ---------- */
 const catOk = c => [200, 400, 600].every(v => count({ c, v }) >= 2);
@@ -88,7 +87,7 @@ const V = {
 
 const turnTxt = g => `الدور على ${esc(P.names[g.turn])}`;
 function teams(g, body) { return `<div class="score">${[0, 1].map(i => `<div class="team ${T[i]} ${g.turn === i ? "on" : ""}"><strong>${esc(P.names[i])}</strong>${body(i)}</div>`).join("")}</div>`; }
-const tools = `<div class="row tools"><button class="btn" data-act="turn">بدّل الدور</button><button class="btn" data-act="undo">تراجع</button><button class="btn" data-act="end">إنهاء اللعبة</button></div>${SIGN}`;
+const tools = `<div class="row tools"><button class="btn" data-act="turn">بدّل الدور</button><button class="btn" data-act="undo">تراجع</button><button class="btn" data-act="end">إنهاء اللعبة</button></div>`;
 function catsView() {
   const g = S.game;
   return teams(g, i => `<div class="row"><button class="adj" data-act="adj" data-i="${i}" data-n="100" aria-label="زد 100">+</button><span class="n">${g.score[i]}</span><button class="adj" data-act="adj" data-i="${i}" data-n="-100" aria-label="انقص 100">−</button></div>
@@ -112,9 +111,9 @@ function modal() {
     const s = g.type === "cats" ? g.score : g.wins, w = s[0] === s[1] ? -1 : s[0] > s[1] ? 0 : 1;
     return wrap(`<div class="winner ${w < 0 ? "c" : T[w]}"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 3 91 26v48L50 97 9 74V26z" fill="#3b1438"/><path d="M30 28h40v14q0 22-20 24-20-2-20-24zM45 64h10v10h10v8H35v-8h10z" fill="#ffd27a"/><circle cx="50" cy="44" r="8" fill="#ff5c8a"/></svg><h1>${w < 0 ? "تعادل!" : "مبروك " + esc(P.names[w])}</h1></div>
     <div class="score">${[0, 1].map(i => `<div class="team on ${T[i]}"><strong>${esc(P.names[i])}</strong><span class="n">${s[i]}</span></div>`).join("")}</div>
-    <div class="row center"><button class="btn main" data-act="again">لعبة جديدة بأسئلة جديدة</button><button class="btn" data-act="quit">الرئيسية</button></div>${SIGN}`);
+    <div class="row center"><button class="btn main" data-act="again">لعبة جديدة بأسئلة جديدة</button><button class="btn" data-act="quit">الرئيسية</button></div>`);
   }
-  if (g.win && !o) return wrap(`<div class="winner ${T[g.win - 1]}"><h1>${esc(P.names[g.win - 1])} وصّل الطريق!</h1><p>${g.wins[0]} مقابل ${g.wins[1]}</p></div><div class="hexwrap" style="width:min(100%,360px)">${hexView().match(/<svg[\s\S]*?<\/svg>/)[0].replace(/data-act="cell"|tabindex="0"|role="button"/g, "")}</div><div class="row center"><button class="btn main" data-act="next">الجولة التالية</button></div>${SIGN}`);
+  if (g.win && !o) return wrap(`<div class="winner ${T[g.win - 1]}"><h1>${esc(P.names[g.win - 1])} وصّل الطريق!</h1><p>${g.wins[0]} مقابل ${g.wins[1]}</p></div><div class="hexwrap" style="width:min(100%,360px)">${hexView().match(/<svg[\s\S]*?<\/svg>/)[0].replace(/data-act="cell"|tabindex="0"|role="button"/g, "")}</div><div class="row center"><button class="btn main" data-act="next">الجولة التالية</button></div>`);
   const q = o.q, pts = o.v * (o.dbl ? 2 : 1), who = o.phase ? 1 - o.team : o.team;
   return wrap(`<div class="from">${g.type === "cats" ? `<b>${pts}</b>${esc(q.c)}${o.dbl ? " (دبل)" : ""}` : `<b style="font-size:46px">${q.l}</b>جوابه يبدأ بهذا الحرف`}</div>
   <p class="q">${esc(q.q)}</p>
@@ -123,7 +122,7 @@ function modal() {
     <button class="btn main big" data-act="show">أظهر الجواب</button>
     <div class="row center">${g.type === "cats" ? `<button class="btn" data-act="more" ${g.aids[who].more ? "disabled" : ""}>30 ثانية زيادة</button><button class="btn" data-act="two" ${g.aids[who].two || o.two ? "disabled" : ""}>${o.two ? "لهم جوابين" : "جاوبوا مرتين"}</button>${o.phase ? "" : `<button class="btn" data-act="pass">انقل للفريق الثاني</button>`}` : `<button class="btn" data-act="restart">أعد الوقت</button>`}
     <button class="btn" data-act="swap">بدّل السؤال</button></div>`}
-  ${q.ai ? '<p class="soft">هذا السؤال كتبه كلود</p>' : ""}${SIGN}`);
+  ${q.ai ? '<p class="soft">هذا السؤال كتبه كلود</p>' : ""}`);
 }
 
 function render(top) {
