@@ -50,12 +50,14 @@ const ICON_CATS = `<svg viewBox="0 0 116 110" aria-hidden="true">${[0, 1, 2].map
 const ICON_HEX = `<svg viewBox="0 0 116 110" aria-hidden="true">${[[38, 24, "ع", "#ff8a1f"], [78, 24, "م", "#fff7ea"], [18, 57, "ر", "#fff7ea"], [58, 57, "ن", "#ff8a1f"], [98, 57, "ك", "#fff7ea"], [38, 90, "ل", "#ff8a1f"], [78, 90, "ب", "#fff7ea"]].map(([x, y, t, c]) => `<path d="${hexPath(x, y, 21)}" fill="${c}"/><text x="${x}" y="${y + 7}" text-anchor="middle" font-family="Lalezar" font-size="22" fill="#2b0d29">${t}</text>`).join("")}</svg>`;
 
 /* ---------- الشاشات ---------- */
-const GROUPS = [["السعودية", ["السعودية والخليج", "الكرة السعودية"]], ["دول", ["جغرافيا", "عواصم وعملات", "أعلام", "معالم ومدن"]],
-  ["إسلامي", ["إسلاميات", "القرآن الكريم", "السيرة والصحابة", "قصص الأنبياء"]], ["عام", ["تاريخ", "اختراعات وأوائل", "شركات وشعارات", "تقنية", "سيارات", "أكل وطبخ"]],
-  ["تفكير", ["ألغاز", "مين أنا؟", "خمّن الإيموجي", "حساب سريع"]], ["فن وألعاب", ["أفلام وكرتون", "مسلسلات", "أنمي", "ألعاب فيديو", "أبطال خارقون"]],
-  ["رياضة", ["كرة قدم", "كأس العالم", "نجوم الكرة", "رياضة منوعة"]], ["علوم وطبيعة", ["علوم", "فضاء", "جسم الإنسان", "طب وصحة", "حيوانات", "نباتات وفواكه"]],
-  ["لغة وأدب", ["لغة وأمثال", "شعر وأدب", "لهجات"]]];
-const qText = s => { const m = s.match(/^[^\p{L}\p{N}]*[\p{Extended_Pictographic}\p{RI}][^\p{L}\p{N}]*/u); return (m ? `<div class="emoji">${esc(m[0].trim())}</div>` : "") + `<p class="q">${esc(m ? s.slice(m[0].length) : s)}</p>`; };
+// فئات الكلمة السرية: واحد يشوف الكلمة لحاله، وبعدها يبدأ الوقت
+const SECRET = { "ولا كلمة": "مثّلها بدون ولا كلمة ولا صوت", "مثّل الفيلم": "مثّل اسم الفيلم أو المسلسل بدون كلام", "ارسمها": "ارسمها على ورقة، بدون حروف ولا أرقام", "كلمات ممنوعة": "اشرحها لفريقك بدون ما تقول الكلمة ولا الممنوعات" };
+const GROUPS = [["تحديات", ["ولا كلمة", "مثّل الفيلم", "ارسمها", "كلمات ممنوعة", "عدّ خمسة"]], ["السعودية", ["السعودية والخليج", "الكرة السعودية", "المنطقة الوسطى", "المنطقة الغربية", "المنطقة الشرقية", "الجنوب"]], ["دول", ["جغرافيا", "عواصم وعملات", "أعلام", "معالم ومدن"]],
+  ["إسلامي", ["إسلاميات", "القرآن الكريم", "السيرة والصحابة", "قصص الأنبياء", "أحاديث"]], ["عام", ["تاريخ", "اختراعات وأوائل", "شركات وشعارات", "تقنية", "سيارات", "عالم الطيران", "أكل وطبخ"]],
+  ["تفكير", ["ألغاز", "مين أنا؟", "خمّن الإيموجي", "أمثال بالإيموجي", "الدخيل", "صح ولا خطأ", "رتّب الحروف", "ركّز شوي", "حساب سريع"]], ["فن وألعاب", ["أفلام وكرتون", "مسلسلات", "فن خليجي", "أنمي", "ألعاب فيديو", "أبطال خارقون"]],
+  ["رياضة", ["كرة قدم", "كأس العالم", "نجوم الكرة", "دوري أبطال أوروبا", "NBA", "مصارعة", "UFC", "رياضة منوعة"]], ["علوم وطبيعة", ["علوم", "فضاء", "جسم الإنسان", "طب وصحة", "حيوانات", "نباتات وفواكه"]],
+  ["لغة وأدب", ["لغة وأمثال", "شعر وأدب", "روايات", "نحو وإعراب", "لهجات"]]];
+const qText = s => { const m = s.match(/^[^\p{L}\p{N}]*[\p{Extended_Pictographic}\p{RI}][^\p{L}\p{N}]*/u); const e = m ? [...m[0].trim()] : []; return (e.length > 20 ? `<div class="emgrid">${e.map(x => `<i>${x}</i>`).join("")}</div>` : m ? `<div class="emoji">${esc(m[0].trim())}</div>` : "") + `<p class="q">${esc(m ? s.slice(m[0].length) : s)}</p>`; };
 const catOk = c => [200, 400, 600].every(v => count({ c, v }) >= 2);
 const lettersOk = () => E.ABC.filter(l => count({ l }) >= 2);
 /* التثبيت: يطلع فقط في نسخة الويب، ويختفي إذا انفتح كتطبيق */
@@ -88,7 +90,7 @@ const V = {
   bank: () => {
     const all = bank(), left = all.filter(q => !seen.has(q.id)).length;
     const [k, n] = draft.t.split(":");
-    const opts = `<optgroup label="الفئات">${E.CAT_NAMES.map(c => `<option value="c:${c}" ${draft.t === "c:" + c ? "selected" : ""}>${c}</option>`).join("")}</optgroup><optgroup label="الحروف">${E.ABC.map(l => `<option value="l:${l}" ${draft.t === "l:" + l ? "selected" : ""}>حرف ${l}</option>`).join("")}</optgroup>`;
+    const opts = `<optgroup label="الفئات">${E.CAT_NAMES.filter(c => !SECRET[c]).map(c => `<option value="c:${c}" ${draft.t === "c:" + c ? "selected" : ""}>${c}</option>`).join("")}</optgroup><optgroup label="الحروف">${E.ABC.map(l => `<option value="l:${l}" ${draft.t === "l:" + l ? "selected" : ""}>حرف ${l}</option>`).join("")}</optgroup>`;
     return `<div class="stack"><div><button class="btn" data-act="settings" style="margin-bottom:14px">رجوع للإعدادات</button><h1>بنك الأسئلة</h1><p><span class="total">${left}</span> سؤال ما طلع لكم للحين، من أصل ${all.length}</p>
     <p class="soft">أي سؤال ينعرض ينحذف من السحب على طول، حتى لو بدلتوه أو تراجعتوا عنه أو بدأتوا لعبة جديدة.</p>${storageOk ? "" : "<p><b>المتصفح مانع الحفظ، فالسجل بيضيع إذا قفلت الصفحة.</b></p>"}</div>
     ${GROUPS.map(([t, cs]) => `<div class="stack" style="gap:10px"><h2>${t}</h2><div class="bars">${cs.map(c => { const l = count({ c }), t = all.filter(q => q.c === c).length; return `<div class="bar"><div class="row between"><b>${c}</b><span>${l} من ${t}</span></div><div class="track"><i style="width:${l / t * 100}%"></i></div></div>`; }).join("")}</div></div>`).join("")}
@@ -134,13 +136,18 @@ function modal() {
   }
   if (g.win && !o) return wrap(`<div class="winner ${T[g.win - 1]}"><h1>${esc(nm(g.win - 1))} وصّل الطريق!</h1><p>${g.wins[0]} مقابل ${g.wins[1]}</p></div><div class="hexwrap" style="width:min(100%,360px)">${hexView().match(/<svg[\s\S]*?<\/svg>/)[0].replace(/data-act="cell"|tabindex="0"|role="button"/g, "")}</div><div class="row center"><button class="btn main" data-act="next">الجولة التالية</button></div>`);
   const q = o.q, pts = o.v * (o.dbl ? 2 : 1), who = o.phase ? 1 - o.team : o.team;
+  const sec = SECRET[q.c], word = sec && `<div class="ans">${esc(q.q)}</div>${q.a !== q.q ? `<p class="ban"><b>ممنوع تقول:</b> ${esc(q.a)}</p>` : ""}`;
+  if (sec && (!o.go || o.look) && !o.show) return wrap(`<div class="from"><b>${pts}</b>${esc(q.c)}${o.dbl ? " (دبل)" : ""}</div>
+  ${o.look ? `${word}<p>${sec}</p><button class="btn main big" data-act="${o.go ? "peek" : "go"}">${o.go ? "خبّ الكلمة" : "حفظتها، ابدأ الوقت"}</button>`
+    : `<p class="q">عطوا الجوال لواحد من ${esc(nm(who))}</p><p>${sec}. الكلمة تطلع له لحاله، والباقين لا يناظرون.</p><button class="btn main big" data-act="peek">ورّني الكلمة</button>`}
+  <div class="row center"><button class="btn" data-act="swap">بدّل الكلمة</button></div>${o.go ? '<div hidden><div id="clock"></div><i id="fill"></i></div>' : ""}`);
   return wrap(`<div class="from">${g.type === "cats" ? `<b>${pts}</b>${esc(q.c)}${o.dbl ? " (دبل)" : ""}` : `<b style="font-size:46px">${q.l}</b>جوابه يبدأ بهذا الحرف`}</div>
-  ${qText(q.q)}
-  ${o.show ? `<div class="ans">${esc(q.a)}</div><b>مين جاوب صح؟</b><div class="give">${[0, 1].map(i => `<button class="btn big ${T[i]}" data-act="give" data-i="${i}">${esc(nm(i))}</button>`).join("")}<button class="btn none" data-act="give" data-i="-1">محد عرفها</button></div>`
+  ${sec ? (o.show ? word : `<p class="q">${sec}</p>`) : qText(q.q)}
+  ${o.show ? `${sec ? "" : `<div class="ans">${esc(q.a)}</div>`}<b>مين جاوب صح؟</b><div class="give">${[0, 1].map(i => `<button class="btn big ${T[i]}" data-act="give" data-i="${i}">${esc(nm(i))}</button>`).join("")}<button class="btn none" data-act="give" data-i="-1">محد عرفها</button></div>`
     : `<div><b>${g.type === "cats" || o.phase ? "الفرصة عند " + esc(nm(who)) : "الأسرع يجاوب"}</b><div class="clock" id="clock"></div><div class="track ${g.type === "cats" || o.phase ? T[who] : ""}"><i id="fill"></i></div></div>
-    <button class="btn main big" data-act="show">أظهر الجواب</button>
+    <button class="btn main big" data-act="show">${sec ? "خلصنا، اكشف الكلمة" : "أظهر الجواب"}</button>
     <div class="row center">${g.type === "cats" ? `<button class="btn" data-act="more" ${g.aids[who].more ? "disabled" : ""}>30 ثانية زيادة</button><button class="btn" data-act="two" ${g.aids[who].two || o.two ? "disabled" : ""}>${o.two ? "لهم جوابين" : "جاوبوا مرتين"}</button>${o.phase ? "" : `<button class="btn" data-act="pass">انقل للفريق الثاني</button>`}` : `<button class="btn" data-act="restart">أعد الوقت</button>`}
-    <button class="btn" data-act="swap">بدّل السؤال</button></div>`}
+    ${sec ? `<button class="btn" data-act="peek">شوف الكلمة مرة ثانية</button>` : `<button class="btn" data-act="swap">بدّل السؤال</button>`}</div>`}
   ${q.ai ? '<p class="soft">هذا السؤال كتبه كلود</p>' : ""}`);
 }
 
@@ -160,7 +167,7 @@ function tick() {
 }
 setInterval(tick, 250);
 const clock = (o, n) => { o.len = n; o.end = Date.now() + n * 1000; o.rang = false; };
-function toSecond() { const o = S.game.open; o.phase = 1; o.two = false; clock(o, 30); render(); }
+function toSecond() { const o = S.game.open; o.phase = 1; o.look = false; o.two = false; clock(o, 30); render(); }
 
 /* ---------- الأفعال ---------- */
 const snap = () => { hist.push(JSON.stringify({ ...S.game, open: null })); if (hist.length > 30) hist.shift(); };
@@ -207,10 +214,11 @@ const act = {
     const dbl = g.dbl === g.turn; g.open = { q, tile: d.id, v: +v, team: g.turn, phase: 0, dbl }; clock(g.open, P.secs); render();
   },
   cell(d) { const g = S.game, i = +d.i; if (g.b[i] || g.win) return; const q = take({ l: g.letters[i] }); if (!q) return noQ("حرف " + g.letters[i]); g.open = { q, i, team: g.turn, phase: 0 }; clock(g.open, P.secs); render(); },
+  peek() { const o = S.game.open; o.look = !o.look; render(); }, go() { const o = S.game.open; o.go = true; o.look = false; clock(o, P.secs); render(); },
   show() { S.game.open.show = true; render(); }, pass() { toSecond(); }, restart() { clock(S.game.open, P.secs); render(); },
   more() { const g = S.game, o = g.open, w = o.phase ? 1 - o.team : o.team; g.aids[w].more = true; const l = Math.max(0, o.end - Date.now()) / 1000 + 30; clock(o, l); render(); },
   two() { const g = S.game, o = g.open; g.aids[o.phase ? 1 - o.team : o.team].two = true; o.two = true; render(); },
-  swap() { const o = S.game.open, q = take(o.q.l ? { l: o.q.l } : { c: o.q.c, v: o.v }); if (!q) return noQ(o.q.l ? "حرف " + o.q.l : `${o.q.c} ${o.v}`); o.q = q; o.phase = 0; clock(o, P.secs); render(); },
+  swap() { const o = S.game.open, q = take(o.q.l ? { l: o.q.l } : { c: o.q.c, v: o.v }); if (!q) return noQ(o.q.l ? "حرف " + o.q.l : `${o.q.c} ${o.v}`); o.q = q; o.phase = 0; o.look = o.go = false; clock(o, P.secs); render(); },
   give(d) {
     const g = S.game, o = g.open, i = +d.i; snap(); g.open = null;
     if (g.type === "cats") {
