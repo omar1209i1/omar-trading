@@ -7,7 +7,7 @@ let storageOk = true;
 const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { storageOk = false; } };
 
 /* P: الدائم (سجل الأسئلة المحروقة والأسئلة المضافة). S: الجلسة واللعبة الحالية. */
-const P = load(KEY, { epoch: 0, seen: [], extra: [], names: ["", ""], secs: 60 });
+const P = load(KEY, { epoch: 0, seen: [], extra: [], names: ["", ""], secs: 60, box: true });
 // النسخة الأولى كانت تعبي أسماء جاهزة، نفضيها إذا ما غيرها المستخدم
 P.names = P.names.map((n, i) => n === ["فريق النشامى", "فريق الذيابة"][i] ? "" : n);
 const nm = i => P.names[i] || ["الفريق الأول", "الفريق الثاني"][i];
@@ -57,6 +57,15 @@ const plain = c => !SECRET[c] && c !== BID && c !== FAST;
 /* وسائل المساعدة: كل فريق يختار 3 قبل اللعبة. pre = تتفعل قبل فتح السؤال */
 const AIDS = { dbl: ["دبل النقاط", "نقاط السؤال الجاي ضعف", 1], steal: ["الخصم", "إذا جاوبتوا صح ينقص من خصمكم نفس النقاط", 1], opts: ["أربع خيارات", "يطلع لكم الجواب بين 4 خيارات"], hint: ["تلميح", "أول حرف وعدد الحروف"],
   call: ["اتصل بصديق", "دقيقة زيادة تكلمون فيها أي أحد"], more: ["30 ثانية زيادة", "وقت إضافي"], two: ["جاوبوا مرتين", "لكم محاولتين"], mute: ["سكّتهم", "الفريق الثاني ما ياخذ فرصة في السؤال"] };
+/* المربع المفاجأة: مربعين مخفيين من الـ36، ونوع المفاجأة ينسحب وقت الفتح */
+const BOX = { dbl: ["دبل!", "هذا السؤال بضعف نقاطه"], steal: ["سرقة!", "تاخذون 200 نقطة من خصمكم"], gift: ["هدية!", "لكم 300 نقطة بدون سؤال"], aid: ["رجعت لكم وسيلة!", ""], swap: ["تبديل!", "تنقلب نقاط الفريقين"] };
+function pickBox(g) {
+  const t = g.turn, l = ["steal", "steal", "steal", "gift", "gift", "gift"];
+  if (g.dbl !== t) l.push("dbl", "dbl", "dbl");
+  if (kitOf(g, t).some(k => g.aids[t][k])) l.push("aid", "aid", "aid");
+  if (g.score[0] !== g.score[1]) l.push("swap"); // نادر
+  return mix(l)[0];
+}
 const KIT = ["dbl", "more", "two"], kitOf = (g, i) => (g.kit || [KIT, KIT])[i];
 const noOpts = ["صح ولا خطأ", "عدّ خمسة", "سؤال بالعكس", "الدخيل"], noHint = ["صح ولا خطأ", "عدّ خمسة", "سؤال بالعكس"];
 const aidFits = (k, c) => k === "opts" ? plain(c) && !noOpts.includes(c) : k === "hint" ? plain(c) && !noHint.includes(c) : k === "two" ? plain(c) : c !== FAST && c !== BID;
@@ -109,6 +118,7 @@ const V = {
   },
   play: () => S.game ? (S.game.type === "cats" ? catsView() : hexView()) : V.home(),
   settings: () => `<div class="stack"><h1>الإعدادات</h1>${timeBox()}
+    <div class="stack" style="gap:8px"><b>المربع المفاجأة</b><div class="seg">${[[1, "شغال"], [0, "طافي"]].map(([n, t]) => `<button data-act="boxes" data-n="${n}" aria-pressed="${P.box === !!n}">${t}</button>`).join("")}</div><p class="soft">مربعين مخفيين في تحدي الفئات. التغيير يبدأ من اللعبة الجاية.</p></div>
     <button class="line" data-act="bank"><span><b>بنك الأسئلة</b><br><span class="soft">باقي ${bank().filter(q => !seen.has(q.id)).length} سؤال ما طلع لكم. من هنا تزيدون أسئلة أو تمسحون السجل.</span></span><span aria-hidden="true">‹</span></button></div>`,
   bank: () => {
     const all = bank(), left = all.filter(q => !seen.has(q.id)).length;
@@ -158,6 +168,9 @@ function modal() {
     <div class="row center"><button class="btn main" data-act="again">لعبة جديدة بأسئلة جديدة</button><button class="btn" data-act="quit">الرئيسية</button></div>`);
   }
   if (g.win && !o) return wrap(`<div class="winner ${T[g.win - 1]}"><h1>${esc(nm(g.win - 1))} وصّل الطريق!</h1><p>${g.wins[0]} مقابل ${g.wins[1]}</p></div><div class="hexwrap" style="width:min(100%,360px)">${hexView().match(/<svg[\s\S]*?<\/svg>/)[0].replace(/data-act="cell"|tabindex="0"|role="button"/g, "")}</div><div class="row center"><button class="btn main" data-act="next">الجولة التالية</button></div>`);
+  if (o.box) return wrap(`<svg class="gift" viewBox="0 0 120 120" aria-hidden="true"><path d="M60 34Q30 0 24 22q-2 14 36 14Q98 36 96 22 90 0 60 34z" fill="none" stroke="#ff5c8a" stroke-width="9"/><rect x="18" y="54" width="84" height="58" rx="8" fill="#ff8a1f"/><rect x="10" y="36" width="100" height="24" rx="7" fill="#ffd27a"/><path d="M52 36h16v76H52z" fill="#ff5c8a"/></svg>
+  <p><b>مربع المفاجأة طلع مع ${esc(nm(o.team))}</b></p><h1 class="boom">${BOX[o.box][0]}</h1><p class="q">${o.box === "aid" ? `تقدرون تستخدمون "${AIDS[o.aid][0]}" مرة ثانية` : BOX[o.box][1]}</p>
+  <button class="btn main big" data-act="box">${o.box === "gift" ? "خذوا الـ300" : "يلا على السؤال"}</button>`);
   const q = o.q, pts = o.v * (o.dbl ? 2 : 1), who = o.phase ? 1 - o.team : o.team;
   const bid = q.c === BID, fast = q.c === FAST, from = `<div class="from"><b>${pts}</b>${esc(q.c)}${o.dbl ? " (دبل)" : ""}</div>`, swapB = `<button class="btn" data-act="swap">بدّل السؤال</button>`;
   if (bid && !o.show) return wrap(from + `<p class="q">كم تقدرون تعدّون: ${esc(q.q)}؟</p>` + (!o.go
@@ -202,6 +215,10 @@ setInterval(tick, 250);
 const clock = (o, n) => { o.len = n; o.end = Date.now() + n * 1000; o.rang = false; };
 function toSecond() { const o = S.game.open; o.phase = 1; o.look = false; o.two = false; clock(o, 30); render(); }
 
+function openTile(id, x2) {
+  const g = S.game, [ci, v] = id.split("-"), c = g.cats[ci], q = take({ c, v: +v }); if (!q) { render(); return noQ(`${c} ${v}`); }
+  g.open = { q, tile: id, v: +v, team: g.turn, phase: 0, dbl: x2 || g.dbl === g.turn, steal: g.steal === g.turn }; clock(g.open, P.secs); render();
+}
 /* ---------- الأفعال ---------- */
 const snap = () => { hist.push(JSON.stringify({ ...S.game, open: null })); if (hist.length > 30) hist.shift(); };
 const mix = a => { a = [...a]; for (let i = a.length; i > 1;) { const j = Math.floor(Math.random() * i--); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -215,7 +232,7 @@ function startGame(kind) {
   hist = [];
   if (kind === "cats") {
     if (S.pick.length !== 6 || !S.pick.every(catOk)) { S.kind = kind; S.view = "setup"; render(true); return; }
-    S.game = { type: "cats", cats: [...S.pick], used: {}, score: [0, 0], turn: 0, dbl: null, steal: null, kit: (S.kit || [KIT, KIT]).map(k => [...k]), aids: [{}, {}], open: null };
+    S.game = { type: "cats", cats: [...S.pick], used: {}, score: [0, 0], turn: 0, dbl: null, steal: null, boxes: P.box ? mix(S.pick.flatMap((_, c) => [200, 400, 600].flatMap(v => [0, 1].map(k => `${c}-${v}-${k}`)))).slice(0, 2) : [], kit: (S.kit || [KIT, KIT]).map(k => [...k]), aids: [{}, {}], open: null };
   } else {
     const l = newLetters(); if (!l) { toast("باقي أقل من 25 حرف فيها أسئلة جديدة. زيدوا أسئلة للحروف من هنا."); S.view = "bank"; render(true); return; }
     S.game = { type: "hex", letters: l, b: Array(25).fill(0), wins: [0, 0], need: S.need, turn: 0, win: 0, open: null };
@@ -236,15 +253,26 @@ const act = {
   async install() { const e = installEv; installEv = null; if (e) { e.prompt(); await e.userChoice; } render(); },
   home() { S.view = "home"; render(true); }, bank() { S.view = "bank"; render(true); }, settings() { S.view = "settings"; render(true); }, resume() { S.view = "play"; render(true); },
   setup(d) { S.kind = d.k; S.view = "setup"; render(true); },
-  secs(d) { P.secs = +d.n; saveP(); render(); }, need(d) { S.need = +d.n; render(); },
+  secs(d) { P.secs = +d.n; saveP(); render(); },
+  boxes(d) { P.box = d.n === "1"; saveP(); render(); }, need(d) { S.need = +d.n; render(); },
   cat(d) { const i = S.pick.indexOf(d.c); if (i >= 0) S.pick.splice(i, 1); else if (S.pick.length < 6) S.pick.push(d.c); else return toast("اخترتوا 6، شيلوا وحدة أول"); render(); },
   jump(d) { const i = +d.i; if ((S.shut ||= []).includes(i)) { S.shut = S.shut.filter(x => x !== i); render(); } $("#sec" + i).scrollIntoView({ block: "start" }); },
   fold(d) { const i = +d.i, a = S.shut || []; S.shut = a.includes(i) ? a.filter(x => x !== i) : [...a, i]; render(); },
   rand() { S.pick = mix(E.CAT_NAMES.filter(catOk)).slice(0, 6); if (S.pick.length < 6) toast("باقي أقل من 6 فئات كاملة. زيدوا أسئلة من الإعدادات."); render(); },
   start() { startGame(S.kind); },
   tile(d) {
-    const g = S.game, [ci, v] = d.id.split("-"), c = g.cats[ci], q = take({ c, v: +v }); if (!q) return noQ(`${c} ${v}`);
-    const dbl = g.dbl === g.turn, steal = g.steal === g.turn; g.open = { q, tile: d.id, v: +v, team: g.turn, phase: 0, dbl, steal }; clock(g.open, P.secs); render();
+    const g = S.game; if (!(g.boxes || []).includes(d.id)) return openTile(d.id);
+    const box = pickBox(g), t = g.turn; g.open = { box, tile: d.id, team: t };
+    if (box === "aid") g.open.aid = mix(kitOf(g, t).filter(k => g.aids[t][k]))[0];
+    render(); beep(523, 659, 784, 1047);
+  },
+  box() {
+    const g = S.game, { box, tile, team: t, aid } = g.open; snap(); g.open = null; g.boxes = g.boxes.filter(x => x !== tile);
+    if (box === "gift") { g.score[t] += 300; g.used[tile] = t + 1; g.turn = 1 - t; if (Object.keys(g.used).length === 36) g.over = true; return render(); }
+    if (box === "steal") { g.score[t] += 200; g.score[1 - t] -= 200; }
+    if (box === "swap") g.score.reverse();
+    if (box === "aid") delete g.aids[t][aid];
+    openTile(tile, box === "dbl");
   },
   cell(d) { const g = S.game, i = +d.i; if (g.b[i] || g.win) return; const q = take({ l: g.letters[i] }); if (!q) return noQ("حرف " + g.letters[i]); g.open = { q, i, team: g.turn, phase: 0 }; clock(g.open, P.secs); render(); },
   peek() { const o = S.game.open; o.look = !o.look; render(); }, go() { const o = S.game.open; o.go = true; o.look = false; clock(o, o.q.c === FAST ? 10 : P.secs); render(); },
@@ -263,7 +291,7 @@ const act = {
   give(d) {
     const g = S.game, o = g.open, i = +d.i; snap(); g.open = null;
     if (g.type === "cats") {
-      g.used[o.tile] = i + 1; if (o.dbl) { g.aids[o.team].dbl = true; g.dbl = null; } if (o.steal) { g.aids[o.team].steal = true; g.steal = null; if (i === o.team) g.score[1 - i] -= o.v * (o.dbl ? 2 : 1); }
+      g.used[o.tile] = i + 1; if (g.dbl === o.team) { g.aids[o.team].dbl = true; g.dbl = null; } if (o.steal) { g.aids[o.team].steal = true; g.steal = null; if (i === o.team) g.score[1 - i] -= o.v * (o.dbl ? 2 : 1); }
       if (i >= 0) { g.score[i] += o.v * (o.dbl && i === o.team ? 2 : 1); beep(523, 784); }
       g.turn = 1 - o.team; if (Object.keys(g.used).length === 36) { g.over = true; beep(523, 659, 784, 1047); }
     } else if (i >= 0) {
