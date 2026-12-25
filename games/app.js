@@ -50,11 +50,11 @@ const ICON_CATS = `<svg viewBox="0 0 116 110" aria-hidden="true">${[0, 1, 2].map
 const ICON_HEX = `<svg viewBox="0 0 116 110" aria-hidden="true">${[[38, 24, "ع", "#ff8a1f"], [78, 24, "م", "#fff7ea"], [18, 57, "ر", "#fff7ea"], [58, 57, "ن", "#ff8a1f"], [98, 57, "ك", "#fff7ea"], [38, 90, "ل", "#ff8a1f"], [78, 90, "ب", "#fff7ea"]].map(([x, y, t, c]) => `<path d="${hexPath(x, y, 21)}" fill="${c}"/><text x="${x}" y="${y + 7}" text-anchor="middle" font-family="Lalezar" font-size="22" fill="#2b0d29">${t}</text>`).join("")}</svg>`;
 
 /* ---------- الشاشات ---------- */
-const GROUPS = [["عامة", ["جغرافيا", "عواصم وعملات", "أعلام", "معالم ومدن", "تاريخ", "السعودية والخليج", "اختراعات وأوائل"]],
-  ["إسلامي", ["إسلاميات", "القرآن الكريم", "السيرة والصحابة", "قصص الأنبياء"]], ["لغة وأدب", ["لغة وأمثال", "شعر وأدب", "لهجات"]],
-  ["علوم", ["علوم", "فضاء", "جسم الإنسان", "طب وصحة", "حيوانات", "نباتات وفواكه"]], ["ترفيه", ["أفلام وكرتون", "مسلسلات", "أنمي", "ألعاب فيديو", "أبطال خارقون", "خمّن الإيموجي"]],
-  ["رياضة", ["كرة قدم", "الكرة السعودية", "كأس العالم", "نجوم الكرة", "رياضة منوعة", "سيارات"]], ["منوعات", ["مين أنا؟", "ألغاز", "حساب سريع", "شركات وشعارات", "تقنية", "أكل وطبخ"]]];
-const tabNo = () => GROUPS[S.tab] ? S.tab : 0;
+const GROUPS = [["السعودية", ["السعودية والخليج", "الكرة السعودية"]], ["دول", ["جغرافيا", "عواصم وعملات", "أعلام", "معالم ومدن"]],
+  ["إسلامي", ["إسلاميات", "القرآن الكريم", "السيرة والصحابة", "قصص الأنبياء"]], ["عام", ["تاريخ", "اختراعات وأوائل", "شركات وشعارات", "تقنية", "سيارات", "أكل وطبخ"]],
+  ["تفكير", ["ألغاز", "مين أنا؟", "خمّن الإيموجي", "حساب سريع"]], ["فن وألعاب", ["أفلام وكرتون", "مسلسلات", "أنمي", "ألعاب فيديو", "أبطال خارقون"]],
+  ["رياضة", ["كرة قدم", "كأس العالم", "نجوم الكرة", "رياضة منوعة"]], ["علوم وطبيعة", ["علوم", "فضاء", "جسم الإنسان", "طب وصحة", "حيوانات", "نباتات وفواكه"]],
+  ["لغة وأدب", ["لغة وأمثال", "شعر وأدب", "لهجات"]]];
 const qText = s => { const m = s.match(/^[^\p{L}\p{N}]*[\p{Extended_Pictographic}\p{RI}][^\p{L}\p{N}]*/u); return (m ? `<div class="emoji">${esc(m[0].trim())}</div>` : "") + `<p class="q">${esc(m ? s.slice(m[0].length) : s)}</p>`; };
 const catOk = c => [200, 400, 600].every(v => count({ c, v }) >= 2);
 const lettersOk = () => E.ABC.filter(l => count({ l }) >= 2);
@@ -75,12 +75,12 @@ const V = {
     <div class="names"><label class="a">الفريق الأول<input id="n0" maxlength="24" placeholder="اكتب الاسم" autocomplete="off" value="${esc(P.names[0])}"></label><label class="b">الفريق الثاني<input id="n1" maxlength="24" placeholder="اكتب الاسم" autocomplete="off" value="${esc(P.names[1])}"></label></div>
     ${timeBox()}
     ${cats ? `<div class="row between"><h2>اختاروا 6 فئات (${S.pick.length} من 6)</h2><button class="btn" data-act="rand">اختيار عشوائي</button></div>
-    <div class="tray" aria-label="الفئات المختارة">${[0, 1, 2, 3, 4, 5].map(i => S.pick[i] ? `<button data-act="cat" data-c="${S.pick[i]}" aria-label="شيل ${S.pick[i]}">${S.pick[i]}<span aria-hidden="true">×</span></button>` : `<i></i>`).join("")}</div>
-    <div class="sect"><div class="tabs" role="group" aria-label="التصنيفات">${GROUPS.map(([t, cs], i) => { const n = cs.filter(c => S.pick.includes(c)).length; return `<button data-act="tab" data-i="${i}" aria-pressed="${tabNo() === i}">${t}${n ? `<em>${n}</em>` : ""}</button>`; }).join("")}</div>
-    <div class="pick">${GROUPS[tabNo()][1].map(c => { const ok = catOk(c); return `<button data-act="cat" data-c="${c}" aria-pressed="${S.pick.includes(c)}" ${ok ? "" : "disabled"}><b>${c}</b><small>${ok ? count({ c }) + " سؤال جديد" : "ما تكفي للعبة كاملة"}</small></button>`; }).join("")}</div></div>`
+    <nav class="jump" aria-label="الأقسام">${GROUPS.map(([t], i) => `<button data-act="jump" data-i="${i}">${t}</button>`).join("")}</nav>
+    ${GROUPS.map(([t, cs], i) => { const shut = (S.shut || []).includes(i), n = cs.filter(c => S.pick.includes(c)).length; return `<section class="sec" id="sec${i}"><button class="sechead" data-act="fold" data-i="${i}" aria-expanded="${!shut}"><h3>${t}</h3>${n ? `<em>${n}</em>` : ""}<span aria-hidden="true">${shut ? "+" : "−"}</span></button>
+      ${shut ? "" : `<div class="cards">${cs.map(c => { const ok = catOk(c); return `<button data-act="cat" data-c="${c}" aria-pressed="${S.pick.includes(c)}" ${ok ? "" : "disabled"}>${ART(c)}<b>${c}</b>${ok ? "" : "<small>خلصت أسئلتها</small>"}</button>`; }).join("")}</div>`}</section>`; }).join("")}`
       : `<div class="stack" style="gap:8px"><b>الفوز باللعبة</b><div class="seg">${[[1, "جولة وحدة"], [2, "أول من يفوز بجولتين"], [3, "أول من يفوز بثلاث"]].map(([n, t]) => `<button data-act="need" data-n="${n}" aria-pressed="${S.need === n}">${t}</button>`).join("")}</div></div>
       <p class="soft">الفريق البرتقالي يوصل من فوق لتحت، والفريق الفيروزي يوصل من الجنب للجنب. الجواب لازم يبدأ بحرف الخلية، بدون حساب "ال" التعريف.</p>`}
-    <div class="${cats ? "dock" : ""}"><button class="btn main big wide" data-act="start" ${cats && S.pick.length !== 6 ? "disabled" : ""}>${cats && S.pick.length < 6 ? `اختاروا ${6 - S.pick.length} بعد` : "يلا نبدأ"}</button></div></div>`;
+    <div class="${cats ? "dock" : ""}">${cats ? `<div class="tray" aria-label="الفئات المختارة">${[0, 1, 2, 3, 4, 5].map(i => S.pick[i] ? `<button data-act="cat" data-c="${S.pick[i]}" aria-label="شيل ${S.pick[i]}">${ART(S.pick[i])}</button>` : "<i></i>").join("")}</div>` : ""}<button class="btn main big wide" data-act="start" ${cats && S.pick.length !== 6 ? "disabled" : ""}>${cats && S.pick.length < 6 ? `اختاروا ${6 - S.pick.length} بعد` : "يلا نبدأ"}</button></div></div>`;
   },
   play: () => S.game ? (S.game.type === "cats" ? catsView() : hexView()) : V.home(),
   settings: () => `<div class="stack"><h1>الإعدادات</h1>${timeBox()}
@@ -112,7 +112,7 @@ function catsView() {
   return teams(g, i => `<div class="row"><button class="adj" data-act="adj" data-i="${i}" data-n="100" aria-label="زد 100">+</button><span class="n">${g.score[i]}</span><button class="adj" data-act="adj" data-i="${i}" data-n="-100" aria-label="انقص 100">−</button></div>
     <button class="aid ${g.aids[i].dbl ? "gone" : ""}" data-act="dbl" data-i="${i}" aria-pressed="${g.dbl === i}" ${g.aids[i].dbl || g.turn !== i ? "disabled" : ""}>دبل النقاط</button>`)
   + `<p style="text-align:center;margin-bottom:12px"><b>${turnTxt(g)}</b>${g.dbl === g.turn ? "، والسؤال الجاي بدبل النقاط" : ""}</p>
-  <div class="board">${g.cats.map((c, ci) => `<section class="cat"><h3>${c}</h3><div class="vals">${[200, 400, 600].flatMap(v => [0, 1].map(k => { const id = ci + "-" + v + "-" + k, u = g.used[id]; return `<button data-act="tile" data-id="${id}" class="w${u ?? ""}" ${u != null ? "disabled" : ""} aria-label="${c} ${v}">${v}</button>`; })).join("")}</div></section>`).join("")}</div>` + tools;
+  <div class="board">${g.cats.map((c, ci) => `<section class="cat">${ART(c)}<h3>${c}</h3><div class="vals">${[200, 400, 600].flatMap(v => [0, 1].map(k => { const id = ci + "-" + v + "-" + k, u = g.used[id]; return `<button data-act="tile" data-id="${id}" class="w${u ?? ""}" ${u != null ? "disabled" : ""} aria-label="${c} ${v}">${v}</button>`; })).join("")}</div></section>`).join("")}</div>` + tools;
 }
 function hexView() {
   const g = S.game, R = 50, W = R * Math.sqrt(3), win = g.win ? E.winPath(g.b, g.win) || [] : [], w = W * 5.5 + 60, h = R * 8 + 60;
@@ -198,7 +198,8 @@ const act = {
   setup(d) { S.kind = d.k; S.view = "setup"; render(true); },
   secs(d) { P.secs = +d.n; saveP(); render(); }, need(d) { S.need = +d.n; render(); },
   cat(d) { const i = S.pick.indexOf(d.c); if (i >= 0) S.pick.splice(i, 1); else if (S.pick.length < 6) S.pick.push(d.c); else return toast("اخترتوا 6، شيلوا وحدة أول"); render(); },
-  tab(d) { S.tab = +d.i; render(); },
+  jump(d) { const i = +d.i; if ((S.shut ||= []).includes(i)) { S.shut = S.shut.filter(x => x !== i); render(); } $("#sec" + i).scrollIntoView({ block: "start" }); },
+  fold(d) { const i = +d.i, a = S.shut || []; S.shut = a.includes(i) ? a.filter(x => x !== i) : [...a, i]; render(); },
   rand() { S.pick = mix(E.CAT_NAMES.filter(catOk)).slice(0, 6); if (S.pick.length < 6) toast("باقي أقل من 6 فئات كاملة. زيدوا أسئلة من الإعدادات."); render(); },
   start() { startGame(S.kind); },
   tile(d) {
