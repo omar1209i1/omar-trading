@@ -1,10 +1,11 @@
 /* منطق اللعبة بدون واجهة: البنك، السحب بدون تكرار، وفحص الفوز. */
 (function (root) {
-  const C = root.CATS_DATA || require("./questions.js").CATS, L = root.LETTERS_DATA || require("./letters.js").LETTERS;
+  const C = root.CATS_DATA || { ...require("./questions.js").CATS, ...require("./questions2.js").CATS2 }, L = root.LETTERS_DATA || require("./letters.js").LETTERS;
   const norm = s => String(s).replace(/[\u064B-\u0652\u0640]/g, "").replace(/[أإآٱ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه")
     .replace(/[^\p{L}\p{N}]+/gu, " ").trim().split(" ").map(w => w.length > 3 ? w.replace(/^ال/, "") : w).join(" ");
   const hash = s => { let h = 5381, g = 52711; for (const ch of s) { const k = ch.codePointAt(0); h = (h * 33 ^ k) >>> 0; g = (g * 31 + k) >>> 0; } return h.toString(36) + g.toString(36); };
-  const idOf = q => hash(norm(q.q));
+  const pic = s => (s.match(/[\p{Extended_Pictographic}\p{RI}]/gu) || []).join(""); // الإيموجي جزء من البصمة
+  const idOf = q => hash(norm(q.q) + pic(q.q));
   const make = q => ({ ...q, id: idOf(q) });
   const lines = t => t.trim().split("\n").map(x => { const i = x.lastIndexOf("|"); return { q: x.slice(0, i).trim(), a: x.slice(i + 1).trim() }; });
   const ABC = Object.keys(L), CAT_NAMES = Object.keys(C), BANK = [];
