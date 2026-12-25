@@ -7,7 +7,7 @@ let storageOk = true;
 const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { storageOk = false; } };
 
 /* P: الدائم (سجل الأسئلة المحروقة والأسئلة المضافة). S: الجلسة واللعبة الحالية. */
-const P = load(KEY, { epoch: 0, seen: [], extra: [], names: ["", ""], secs: 60, box: true });
+const P = load(KEY, { epoch: 0, seen: [], extra: [], names: ["", ""], secs: 60, box: true, wr: 0 });
 // النسخة الأولى كانت تعبي أسماء جاهزة، نفضيها إذا ما غيرها المستخدم
 P.names = P.names.map((n, i) => n === ["فريق النشامى", "فريق الذيابة"][i] ? "" : n);
 const nm = i => P.names[i] || ["الفريق الأول", "الفريق الثاني"][i];
@@ -48,6 +48,63 @@ ${[[330, 118, "س", "#ff8a1f"], [430, 90, "ج", "#fff7ea"], [770, 90, "ح", "#ff
 </svg>`;
 const ICON_CATS = `<svg viewBox="0 0 116 110" aria-hidden="true">${[0, 1, 2].map(c => `<rect x="${c * 40}" width="36" height="22" rx="5" fill="#2b0d29"/>` + [0, 1, 2].map(r => `<rect x="${c * 40}" y="${27 + r * 28}" width="36" height="24" rx="5" fill="${(c + r) % 3 == 1 ? "#ff5c8a" : "#fff7ea"}"/><text x="${c * 40 + 18}" y="${45 + r * 28}" text-anchor="middle" font-family="Lalezar" font-size="17" fill="#2b0d29">${(r + 1) * 200}</text>`).join("")).join("")}</svg>`;
 const ICON_HEX = `<svg viewBox="0 0 116 110" aria-hidden="true">${[[38, 24, "ع", "#ff8a1f"], [78, 24, "م", "#fff7ea"], [18, 57, "ر", "#fff7ea"], [58, 57, "ن", "#ff8a1f"], [98, 57, "ك", "#fff7ea"], [38, 90, "ل", "#ff8a1f"], [78, 90, "ب", "#fff7ea"]].map(([x, y, t, c]) => `<path d="${hexPath(x, y, 21)}" fill="${c}"/><text x="${x}" y="${y + 7}" text-anchor="middle" font-family="Lalezar" font-size="22" fill="#2b0d29">${t}</text>`).join("")}</svg>`;
+
+const ICON_CODE = `<svg viewBox="0 0 116 110" aria-hidden="true">${[..."acbnaacxbbcnacb"].map((k, i) => `<rect x="${(i % 3) * 40}" y="${Math.floor(i / 3) * 22}" width="36" height="19" rx="5" fill="${{ a: "#ff8a1f", b: "#1fbfb0", c: "#fff7ea", n: "#54204f", x: "#2b0d29" }[k]}"/>`).join("")}</svg>`;
+
+/* ---------- الشفرة ----------
+   الرمز (4 أرقام) يحدد توزيع الألوان بس، فالقائد يفتح نفس الخريطة من جواله بدون نت.
+   a/b كلمات الفريقين، n رمل (محايد)، x العقرب. */
+function keyOf(code) {
+  let s = (+code + 1) * 2654435761 >>> 0;
+  const rnd = () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  const first = rnd() < .5 ? 0 : 1, k = [...T[first].repeat(9) + T[1 - first].repeat(8) + "nnnnnnnx"];
+  for (let i = 24; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [k[i], k[j]] = [k[j], k[i]]; }
+  return { first, k };
+}
+const wid = w => `w${P.wr}:${w}`, wordsLeft = () => WORDS.filter(w => !seen.has(wid(w)));
+function startCode(wins) {
+  const d = load(KEY, P); if (d.epoch === P.epoch) d.seen.forEach(i => seen.add(i));
+  const l = wordsLeft(); if (l.length < 25) { S.game = null; S.kind = "code"; S.view = "setup"; return render(true); }
+  const words = mix(l).slice(0, 25); words.forEach(w => seen.add(wid(w))); saveP(); hist = [];
+  const code = String(Math.floor(Math.random() * 10000)).padStart(4, "0");
+  S.game = { type: "code", code, words, open: null, up: Array(25).fill(0), turn: keyOf(code).first, n: 1, cw: "", clue: null, log: [], wins: wins || [0, 0] };
+  S.view = "play"; render(true);
+}
+const codeLeft = (g, i) => keyOf(g.code).k.filter((x, j) => x === T[i] && !g.up[j]).length;
+const SCORP = () => `<svg viewBox="0 0 32 32" aria-hidden="true">${PICS.ICONS.scorpion}</svg>`;
+const grid = (k, f) => `<div class="code">${k.map((x, i) => f(x, i)).join("")}</div>`;
+const LEGEND = `<div class="legend"><span class="ka">البرتقالي</span><span class="kb">الفيروزي</span><span class="kn">رمل</span><span class="kx">العقرب</span></div>`;
+function codeSetup() {
+  const n = wordsLeft().length;
+  return `<div class="stack"><h1>الشفرة</h1>
+    <div class="names"><label class="a">الفريق الأول<input id="n0" maxlength="24" placeholder="اكتب الاسم" autocomplete="off" value="${esc(P.names[0])}"></label><label class="b">الفريق الثاني<input id="n1" maxlength="24" placeholder="اكتب الاسم" autocomplete="off" value="${esc(P.names[1])}"></label></div>
+    <ol class="rules"><li>كل فريق يختار قائد. القائدين بس يشوفون خريطة الألوان.</li><li>القائد يلمّح بكلمة وحدة ورقم. مثال: "بحر، 2" يعني كلمتين لهم علاقة بالبحر.</li><li>الفريق يكشف الكلمات. إذا طلعت لهم يكمّلون، وإذا طلعت رمل أو للخصم ينتقل الدور.</li><li>اللي يكشف العقرب يخسر على طول، واللي يكشف كل كلماته أول يفوز.</li></ol>
+    ${n < 25 ? `<p><b>خلصت الكلمات الجديدة.</b> إذا بديتوها من جديد بترجع لكم كلمات شفتوها، والأسئلة ما تتأثر.</p><button class="btn main big wide" data-act="rewords">ابدؤوا الكلمات من جديد</button>` : `<button class="btn main big wide" data-act="start">يلا نبدأ</button>`}
+    <button class="btn wide" data-act="captain">أنا قائد، أبي الخريطة على جوالي</button></div>`;
+}
+function captainView() {
+  const c = S.cap || "", ok = /^\d{4}$/.test(c), m = ok && keyOf(c);
+  return `<div class="stack"><button class="btn" data-act="setup" data-k="code" style="justify-self:start">رجوع</button><h1>خريطة القائد</h1>
+    <label>الرمز اللي طالع فوق لوحة اللعب<input id="cap" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="4 أرقام" value="${esc(c)}"></label>
+    <div id="capmap">${ok ? capMap(m) : ""}</div></div>`;
+}
+const capMap = m => `<p style="text-align:center;margin-bottom:12px"><b>يبدأ ${m.first ? "الفيروزي" : "البرتقالي"}.</b> كل خانة هنا نفس مكانها في اللوحة.</p>${grid(m.k, x => `<div class="w k${x}">${x === "x" ? SCORP() : ""}</div>`)}${LEGEND}`;
+function codeView() {
+  const g = S.game, { k } = keyOf(g.code), t = g.turn, over = g.win != null;
+  const cell = (x, i) => { const w = esc(g.words[i]), up = g.up[i] || over; return up ? `<div class="w k${x} ${g.up[i] ? "" : "late"}">${x === "x" ? SCORP() : ""}<span>${w}</span></div>` : `<button class="w" data-act="pickw" data-i="${i}" aria-pressed="${g.sel === i}" ${g.clue ? "" : "disabled"}><span>${w}</span></button>`; };
+  const mine = `<div class="score">${[0, 1].map(i => `<div class="team ${T[i]} ${t === i && !over ? "on" : ""}"><strong>${esc(nm(i))}</strong><div class="row"><span>باقي لهم</span><span class="n">${codeLeft(g, i)}</span></div></div>`).join("")}</div>`;
+  const head = `<div class="row between" style="margin-bottom:12px"><span>رمز القائد: <b class="pin">${g.code}</b></span><button class="btn" data-act="mapask">خريطة القائد</button></div>`;
+  const log = g.log.length ? `<div class="log">${g.log.map(x => `<span class="${T[x.t]}">${esc(x.w || "تلميح")} ${x.n || "∞"}</span>`).join("")}</div>` : "";
+  if (over) return `<div class="winner ${T[g.win]}" style="margin-bottom:14px"><h1>مبروك ${esc(nm(g.win))}</h1><p>${g.sting ? `${esc(nm(1 - g.win))} كشفوا العقرب!` : "كشفوا كل كلماتهم"} الجولات: ${g.wins[0]} مقابل ${g.wins[1]}</p></div>${grid(k, cell)}${LEGEND}<div class="row center" style="margin-top:16px"><button class="btn main big" data-act="again2">جولة ثانية بكلمات جديدة</button><button class="btn big" data-act="quit">الرئيسية</button></div>`;
+  return mine + head + grid(k, cell) + log + `<div class="dock">${!g.clue
+    ? `<div class="clue"><b>قائد ${esc(nm(t))}، وش تلميحك؟</b><div class="cluerow"><input id="cw" maxlength="20" autocomplete="off" placeholder="كلمة وحدة" value="${esc(g.cw)}"><button class="btn" data-act="cn" data-n="-1" aria-label="انقص">−</button><b class="cn">${g.n || "∞"}</b><button class="btn" data-act="cn" data-n="1" aria-label="زد">+</button></div><button class="btn big wide ${T[t]}" data-act="clue">ابدؤوا التخمين</button></div>`
+    : `<div class="clue"><p><b>${g.clue.w ? `"${esc(g.clue.w)}"، ` : ""}${g.clue.n || "بدون حد"}</b> <span class="soft">${g.tries > 25 ? "خمّنوا لين توقفون" : `باقي لكم ${g.tries === 1 ? "محاولة" : g.tries === 2 ? "محاولتين" : g.tries + " محاولات"}`}</span></p><button class="btn big wide ${T[t]}" data-act="open1" ${g.sel == null ? "disabled" : ""}>${g.sel == null ? "اختاروا كلمة" : `اكشفوا "${esc(g.words[g.sel])}"`}</button><button class="btn wide" data-act="passw">يكفي، الدور لهم</button></div>`}</div>
+  <div class="row tools"><button class="btn" data-act="undo">تراجع</button><button class="btn" data-act="quitask">إنهاء اللعبة</button></div>`;
+}
+function mapModal(g, wrap) {
+  if (g.map === 1) return wrap(`<h1>للقائدين بس!</h1><p class="q">الباقين يلفون وجيههم</p><button class="btn main big" data-act="mapshow">أنا القائد، ورّني</button><button class="btn" data-act="maphide">رجوع</button>`);
+  return wrap(`${grid(keyOf(g.code).k, (x, i) => `<div class="w k${x} ${g.up[i] ? "done" : ""}">${x === "x" ? SCORP() : ""}<span>${esc(g.words[i])}</span></div>`)}${LEGEND}<button class="btn main big" data-act="maphide">خبّ الخريطة</button>`);
+}
 
 /* ---------- الشاشات ---------- */
 // فئات الكلمة السرية: واحد يشوف الكلمة لحاله، وبعدها يبدأ الوقت
@@ -99,10 +156,13 @@ const installBox = () => inClaude || standalone || !(installEv || ios) ? "" : `<
 const timeBox = () => `<div class="stack" style="gap:8px"><b>وقت السؤال بالثواني</b><div class="seg four">${[30, 45, 60, 90].map(n => `<button data-act="secs" data-n="${n}" aria-pressed="${P.secs === n}">${n}</button>`).join("")}</div></div>`;
 const V = {
   home: () => `${SCENE}<div class="hero"><h1>حيّاكم في مجلس عمر</h1><p class="soft">فريقين، شاشة وحدة، وكل سؤال يطلع مرة وحدة بس</p></div>
-  ${S.game ? `<div class="resume row between"><b>عندكم لعبة ما كملت: ${S.game.type === "cats" ? "تحدي الفئات" : "لوحة الحروف"}</b><button class="btn" data-act="resume">كمّل اللعبة</button></div>` : ""}
+  ${S.game ? `<div class="resume row between"><b>عندكم لعبة ما كملت: ${({ cats: "تحدي الفئات", hex: "لوحة الحروف", code: "الشفرة" })[S.game.type]}</b><button class="btn" data-act="resume">كمّل اللعبة</button></div>` : ""}
   <div class="games"><button class="game a" data-act="setup" data-k="cats"><span><h2>تحدي الفئات</h2>6 فئات، 36 سؤال، ونقاط من 200 إلى 600</span>${ICON_CATS}</button>
-  <button class="game b" data-act="setup" data-k="hex"><span><h2>لوحة الحروف</h2>جاوب بالحرف ووصّل طرفك قبل خصمك</span>${ICON_HEX}</button></div>${installBox()}`,
+  <button class="game b" data-act="setup" data-k="hex"><span><h2>لوحة الحروف</h2>جاوب بالحرف ووصّل طرفك قبل خصمك</span>${ICON_HEX}</button>
+  <button class="game c" data-act="setup" data-k="code"><span><h2>الشفرة</h2>25 كلمة، وقائد يلمّح بكلمة وحدة، وانتبهوا من العقرب</span>${ICON_CODE}</button></div>${installBox()}`,
+  captain: captainView,
   setup: () => {
+    if (S.kind === "code") return codeSetup();
     const cats = S.kind === "cats"; S.kit ||= [[...KIT], [...KIT]]; const kitOk = S.kit.every(k => k.length === 3); S.pick = S.pick.filter(catOk);
     return `<div class="stack"><h1>${cats ? "تحدي الفئات" : "لوحة الحروف"}</h1>
     <div class="names"><label class="a">الفريق الأول<input id="n0" maxlength="24" placeholder="اكتب الاسم" autocomplete="off" value="${esc(P.names[0])}"></label><label class="b">الفريق الثاني<input id="n1" maxlength="24" placeholder="اكتب الاسم" autocomplete="off" value="${esc(P.names[1])}"></label></div>
@@ -116,7 +176,7 @@ const V = {
       <p class="soft">الفريق البرتقالي يوصل من فوق لتحت، والفريق الفيروزي يوصل من الجنب للجنب. الجواب لازم يبدأ بحرف الخلية، بدون حساب "ال" التعريف.</p>`}
     <div class="${cats ? "dock" : ""}">${cats ? `<div class="tray" aria-label="الفئات المختارة">${[0, 1, 2, 3, 4, 5].map(i => S.pick[i] ? `<button data-act="cat" data-c="${S.pick[i]}" aria-label="شيل ${S.pick[i]}">${ART(S.pick[i])}</button>` : "<i></i>").join("")}</div>` : ""}<button class="btn main big wide" data-act="start" ${cats && (S.pick.length !== 6 || !kitOk) ? "disabled" : ""}>${cats && S.pick.length < 6 ? `اختاروا ${6 - S.pick.length} بعد` : cats && !kitOk ? "كمّلوا وسائل المساعدة" : "يلا نبدأ"}</button></div></div>`;
   },
-  play: () => S.game ? (S.game.type === "cats" ? catsView() : hexView()) : V.home(),
+  play: () => S.game ? (S.game.type === "code" ? codeView() : S.game.type === "cats" ? catsView() : hexView()) : V.home(),
   settings: () => `<div class="stack"><h1>الإعدادات</h1>${timeBox()}
     <div class="stack" style="gap:8px"><b>المربع المفاجأة</b><div class="seg">${[[1, "شغال"], [0, "طافي"]].map(([n, t]) => `<button data-act="boxes" data-n="${n}" aria-pressed="${P.box === !!n}">${t}</button>`).join("")}</div><p class="soft">مربعين مخفيين في تحدي الفئات. التغيير يبدأ من اللعبة الجاية.</p></div>
     <button class="line" data-act="bank"><span><b>بنك الأسئلة</b><br><span class="soft">باقي ${bank().filter(q => !seen.has(q.id)).length} سؤال ما طلع لكم. من هنا تزيدون أسئلة أو تمسحون السجل.</span></span><span aria-hidden="true">‹</span></button></div>`,
@@ -159,8 +219,9 @@ function hexView() {
 
 function modal() {
   const g = S.game, o = S.view === "play" && g && g.open;
-  if (S.view !== "play" || !g || !(o || g.win || g.over)) return "";
+  if (S.view !== "play" || !g || !(o || g.map || g.type !== "code" && (g.win || g.over))) return "";
   const wrap = x => `<div class="veil" role="dialog" aria-modal="true"><div class="sadu"></div><div class="sheet" tabindex="-1">${x}</div></div>`;
+  if (g.type === "code") return mapModal(g, wrap);
   if (g.over) {
     const s = g.type === "cats" ? g.score : g.wins, w = s[0] === s[1] ? -1 : s[0] > s[1] ? 0 : 1;
     return wrap(`<div class="winner ${w < 0 ? "c" : T[w]}"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 3 91 26v48L50 97 9 74V26z" fill="#3b1438"/><path d="M30 28h40v14q0 22-20 24-20-2-20-24zM45 64h10v10h10v8H35v-8h10z" fill="#ffd27a"/><circle cx="50" cy="44" r="8" fill="#ff5c8a"/></svg><h1>${w < 0 ? "تعادل!" : "مبروك " + esc(nm(w))}</h1></div>
@@ -219,6 +280,7 @@ function openTile(id, x2) {
   const g = S.game, [ci, v] = id.split("-"), c = g.cats[ci], q = take({ c, v: +v }); if (!q) { render(); return noQ(`${c} ${v}`); }
   g.open = { q, tile: id, v: +v, team: g.turn, phase: 0, dbl: x2 || g.dbl === g.turn, steal: g.steal === g.turn }; clock(g.open, P.secs); render();
 }
+const flip = () => { const g = S.game; g.turn = 1 - g.turn; g.clue = null; g.sel = null; g.cw = ""; g.n = 1; };
 /* ---------- الأفعال ---------- */
 const snap = () => { hist.push(JSON.stringify({ ...S.game, open: null })); if (hist.length > 30) hist.shift(); };
 const mix = a => { a = [...a]; for (let i = a.length; i > 1;) { const j = Math.floor(Math.random() * i--); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -229,6 +291,7 @@ function newLetters() {
   return mix(mix(ok).sort((x, y) => count({ l: y }) - count({ l: x })).slice(0, 25));
 }
 function startGame(kind) {
+  if (kind === "code") return startCode();
   hist = [];
   if (kind === "cats") {
     if (S.pick.length !== 6 || !S.pick.every(catOk)) { S.kind = kind; S.view = "setup"; render(true); return; }
@@ -260,6 +323,21 @@ const act = {
   fold(d) { const i = +d.i, a = S.shut || []; S.shut = a.includes(i) ? a.filter(x => x !== i) : [...a, i]; render(); },
   rand() { S.pick = mix(E.CAT_NAMES.filter(catOk)).slice(0, 6); if (S.pick.length < 6) toast("باقي أقل من 6 فئات كاملة. زيدوا أسئلة من الإعدادات."); render(); },
   start() { startGame(S.kind); },
+  captain() { S.cap = ""; S.view = "captain"; render(true); }, rewords() { P.wr++; saveP(); render(); }, again2() { startCode(S.game.wins); },
+  mapask() { S.game.map = 1; render(); }, mapshow() { S.game.map = 2; render(); }, maphide() { S.game.map = 0; render(); },
+  cn(d) { const g = S.game; g.n = Math.max(0, Math.min(9, g.n + +d.n)); render(); },
+  clue() { const g = S.game; snap(); g.clue = { w: g.cw.trim(), n: g.n }; g.tries = g.n ? g.n + 1 : 99; g.log.push({ t: g.turn, ...g.clue }); g.sel = null; render(); },
+  pickw(d) { const g = S.game, i = +d.i; g.sel = g.sel === i ? null : i; render(); },
+  passw() { snap(); flip(); render(); },
+  open1() {
+    const g = S.game, i = g.sel, x = keyOf(g.code).k[i], t = g.turn; if (i == null) return; g.sel = null; snap(); g.up[i] = 1; g.tries--;
+    const done = [0, 1].find(j => !codeLeft(g, j));
+    if (x === "x") { g.sting = true; g.win = 1 - t; } else if (done != null) g.win = done;
+    if (g.win != null) { g.wins[g.win]++; x === "x" ? beep(330, 220, 147) : beep(523, 659, 784, 1047); return render(true); }
+    if (x === T[t]) { beep(523, 784); if (!g.tries) flip(); } else { beep(330, 262); toast(x === "n" ? "رمل! الدور انتقل" : "هذي كلمة الخصم! الدور انتقل"); flip(); }
+    render();
+  },
+  quitask() { if (Date.now() - (act.q0 || 0) < 4000) { act.q0 = 0; return act.quit(); } act.q0 = Date.now(); toast("اضغط مرة ثانية عشان تنتهي اللعبة"); },
   tile(d) {
     const g = S.game; if (!(g.boxes || []).includes(d.id)) return openTile(d.id);
     const box = pickBox(g), t = g.turn; g.open = { box, tile: d.id, team: t };
@@ -325,7 +403,7 @@ const act = {
 };
 document.addEventListener("click", e => { const b = e.target.closest("[data-act]"); if (b && !b.disabled) act[b.dataset.act](b.dataset); });
 document.addEventListener("keydown", e => { const c = e.target.closest && e.target.closest(".cell[tabindex]"); if (c && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); act.cell(c.dataset); } });
-document.addEventListener("input", e => { const t = e.target; if (t.id === "n0" || t.id === "n1") { const i = +t.id[1]; P.names[i] = t.value.trim(); saveP(); } if (/^f[tvqa]$/.test(t.id)) draft[t.id[1]] = t.value; });
+document.addEventListener("input", e => { const t = e.target; if (t.id === "n0" || t.id === "n1") { const i = +t.id[1]; P.names[i] = t.value.trim(); saveP(); } if (t.id === "cw") { S.game.cw = t.value; saveS(); } if (t.id === "cap") { S.cap = t.value.replace(/[٠-٩]/g, x => "٠١٢٣٤٥٦٧٨٩".indexOf(x)).replace(/\D/g, ""); $("#capmap").innerHTML = S.cap.length === 4 ? capMap(keyOf(S.cap)) : ""; saveS(); } if (/^f[tvqa]$/.test(t.id)) draft[t.id[1]] = t.value; });
 document.addEventListener("change", e => { if (e.target.id === "ft") render(); });
 document.addEventListener("submit", e => {
   e.preventDefault(); const [k, n] = draft.t.split(":"), q = { ...(k === "l" ? { l: n } : { c: n, v: +draft.v }), q: draft.q.trim(), a: draft.a.trim() };
