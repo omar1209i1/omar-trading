@@ -50,9 +50,11 @@ const ICON_CATS = `<svg viewBox="0 0 116 110" aria-hidden="true">${[0, 1, 2].map
 const ICON_HEX = `<svg viewBox="0 0 116 110" aria-hidden="true">${[[38, 24, "ع", "#ff8a1f"], [78, 24, "م", "#fff7ea"], [18, 57, "ر", "#fff7ea"], [58, 57, "ن", "#ff8a1f"], [98, 57, "ك", "#fff7ea"], [38, 90, "ل", "#ff8a1f"], [78, 90, "ب", "#fff7ea"]].map(([x, y, t, c]) => `<path d="${hexPath(x, y, 21)}" fill="${c}"/><text x="${x}" y="${y + 7}" text-anchor="middle" font-family="Lalezar" font-size="22" fill="#2b0d29">${t}</text>`).join("")}</svg>`;
 
 /* ---------- الشاشات ---------- */
-const GROUPS = [["معلومات عامة", ["جغرافيا", "عواصم وعملات", "أعلام", "تاريخ", "السعودية والخليج", "اختراعات وأوائل"]], ["دين ولغة", ["إسلاميات", "قصص الأنبياء", "لغة وأمثال"]],
-  ["علوم وطبيعة", ["علوم", "فضاء", "جسم الإنسان", "حيوانات"]], ["ترفيه", ["أفلام وكرتون", "مسلسلات", "أنمي", "ألعاب فيديو", "خمّن الإيموجي"]],
-  ["رياضة وسيارات", ["كرة قدم", "رياضة منوعة", "سيارات"]], ["منوعات", ["ألغاز", "حساب سريع", "شركات وشعارات", "تقنية", "أكل وطبخ"]]];
+const GROUPS = [["عامة", ["جغرافيا", "عواصم وعملات", "أعلام", "معالم ومدن", "تاريخ", "السعودية والخليج", "اختراعات وأوائل"]],
+  ["إسلامي", ["إسلاميات", "القرآن الكريم", "السيرة والصحابة", "قصص الأنبياء"]], ["لغة وأدب", ["لغة وأمثال", "شعر وأدب", "لهجات"]],
+  ["علوم", ["علوم", "فضاء", "جسم الإنسان", "طب وصحة", "حيوانات", "نباتات وفواكه"]], ["ترفيه", ["أفلام وكرتون", "مسلسلات", "أنمي", "ألعاب فيديو", "أبطال خارقون", "خمّن الإيموجي"]],
+  ["رياضة", ["كرة قدم", "الكرة السعودية", "كأس العالم", "نجوم الكرة", "رياضة منوعة", "سيارات"]], ["منوعات", ["مين أنا؟", "ألغاز", "حساب سريع", "شركات وشعارات", "تقنية", "أكل وطبخ"]]];
+const tabNo = () => GROUPS[S.tab] ? S.tab : 0;
 const qText = s => { const m = s.match(/^[^\p{L}\p{N}]*[\p{Extended_Pictographic}\p{RI}][^\p{L}\p{N}]*/u); return (m ? `<div class="emoji">${esc(m[0].trim())}</div>` : "") + `<p class="q">${esc(m ? s.slice(m[0].length) : s)}</p>`; };
 const catOk = c => [200, 400, 600].every(v => count({ c, v }) >= 2);
 const lettersOk = () => E.ABC.filter(l => count({ l }) >= 2);
@@ -73,7 +75,9 @@ const V = {
     <div class="names"><label class="a">الفريق الأول<input id="n0" maxlength="24" placeholder="اكتب الاسم" autocomplete="off" value="${esc(P.names[0])}"></label><label class="b">الفريق الثاني<input id="n1" maxlength="24" placeholder="اكتب الاسم" autocomplete="off" value="${esc(P.names[1])}"></label></div>
     ${timeBox()}
     ${cats ? `<div class="row between"><h2>اختاروا 6 فئات (${S.pick.length} من 6)</h2><button class="btn" data-act="rand">اختيار عشوائي</button></div>
-    ${GROUPS.map(([t, cs]) => `<div class="stack" style="gap:8px"><h3>${t}</h3><div class="pick">${cs.map(c => { const ok = catOk(c); return `<button data-act="cat" data-c="${c}" aria-pressed="${S.pick.includes(c)}" ${ok ? "" : "disabled"}><b>${c}</b><small>${ok ? count({ c }) + " سؤال جديد" : "ما تكفي للعبة كاملة"}</small></button>`; }).join("")}</div></div>`).join("")}`
+    <div class="tray" aria-label="الفئات المختارة">${[0, 1, 2, 3, 4, 5].map(i => S.pick[i] ? `<button data-act="cat" data-c="${S.pick[i]}" aria-label="شيل ${S.pick[i]}">${S.pick[i]}<span aria-hidden="true">×</span></button>` : `<i></i>`).join("")}</div>
+    <div class="sect"><div class="tabs" role="group" aria-label="التصنيفات">${GROUPS.map(([t, cs], i) => { const n = cs.filter(c => S.pick.includes(c)).length; return `<button data-act="tab" data-i="${i}" aria-pressed="${tabNo() === i}">${t}${n ? `<em>${n}</em>` : ""}</button>`; }).join("")}</div>
+    <div class="pick">${GROUPS[tabNo()][1].map(c => { const ok = catOk(c); return `<button data-act="cat" data-c="${c}" aria-pressed="${S.pick.includes(c)}" ${ok ? "" : "disabled"}><b>${c}</b><small>${ok ? count({ c }) + " سؤال جديد" : "ما تكفي للعبة كاملة"}</small></button>`; }).join("")}</div></div>`
       : `<div class="stack" style="gap:8px"><b>الفوز باللعبة</b><div class="seg">${[[1, "جولة وحدة"], [2, "أول من يفوز بجولتين"], [3, "أول من يفوز بثلاث"]].map(([n, t]) => `<button data-act="need" data-n="${n}" aria-pressed="${S.need === n}">${t}</button>`).join("")}</div></div>
       <p class="soft">الفريق البرتقالي يوصل من فوق لتحت، والفريق الفيروزي يوصل من الجنب للجنب. الجواب لازم يبدأ بحرف الخلية، بدون حساب "ال" التعريف.</p>`}
     <div class="${cats ? "dock" : ""}"><button class="btn main big wide" data-act="start" ${cats && S.pick.length !== 6 ? "disabled" : ""}>${cats && S.pick.length < 6 ? `اختاروا ${6 - S.pick.length} بعد` : "يلا نبدأ"}</button></div></div>`;
@@ -87,7 +91,7 @@ const V = {
     const opts = `<optgroup label="الفئات">${E.CAT_NAMES.map(c => `<option value="c:${c}" ${draft.t === "c:" + c ? "selected" : ""}>${c}</option>`).join("")}</optgroup><optgroup label="الحروف">${E.ABC.map(l => `<option value="l:${l}" ${draft.t === "l:" + l ? "selected" : ""}>حرف ${l}</option>`).join("")}</optgroup>`;
     return `<div class="stack"><div><button class="btn" data-act="settings" style="margin-bottom:14px">رجوع للإعدادات</button><h1>بنك الأسئلة</h1><p><span class="total">${left}</span> سؤال ما طلع لكم للحين، من أصل ${all.length}</p>
     <p class="soft">أي سؤال ينعرض ينحذف من السحب على طول، حتى لو بدلتوه أو تراجعتوا عنه أو بدأتوا لعبة جديدة.</p>${storageOk ? "" : "<p><b>المتصفح مانع الحفظ، فالسجل بيضيع إذا قفلت الصفحة.</b></p>"}</div>
-    <div class="bars">${E.CAT_NAMES.map(c => { const l = count({ c }), t = all.filter(q => q.c === c).length; return `<div class="bar"><div class="row between"><b>${c}</b><span>${l} من ${t}</span></div><div class="track"><i style="width:${l / t * 100}%"></i></div></div>`; }).join("")}</div>
+    ${GROUPS.map(([t, cs]) => `<div class="stack" style="gap:10px"><h2>${t}</h2><div class="bars">${cs.map(c => { const l = count({ c }), t = all.filter(q => q.c === c).length; return `<div class="bar"><div class="row between"><b>${c}</b><span>${l} من ${t}</span></div><div class="track"><i style="width:${l / t * 100}%"></i></div></div>`; }).join("")}</div></div>`).join("")}
     <h2>الحروف</h2><div class="abc">${E.ABC.map(l => { const x = count({ l }); return `<div class="${x ? "" : "zero"}"><b>${l}</b>${x}</div>`; }).join("")}</div>
     <div class="two"><form class="stack" id="add"><h2>زيدوا أسئلة</h2>
       <label>وين تنضاف؟<select id="ft">${opts}</select></label>
@@ -194,6 +198,7 @@ const act = {
   setup(d) { S.kind = d.k; S.view = "setup"; render(true); },
   secs(d) { P.secs = +d.n; saveP(); render(); }, need(d) { S.need = +d.n; render(); },
   cat(d) { const i = S.pick.indexOf(d.c); if (i >= 0) S.pick.splice(i, 1); else if (S.pick.length < 6) S.pick.push(d.c); else return toast("اخترتوا 6، شيلوا وحدة أول"); render(); },
+  tab(d) { S.tab = +d.i; render(); },
   rand() { S.pick = mix(E.CAT_NAMES.filter(catOk)).slice(0, 6); if (S.pick.length < 6) toast("باقي أقل من 6 فئات كاملة. زيدوا أسئلة من الإعدادات."); render(); },
   start() { startGame(S.kind); },
   tile(d) {
