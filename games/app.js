@@ -61,6 +61,7 @@ const inClaude = !!window.claude || self !== top, standalone = matchMedia("(disp
 const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1;
 let installEv = null;
 const installBox = () => inClaude || standalone || !(installEv || ios) ? "" : `<div class="resume row between" style="margin:16px 0 0"><span><b>ثبّت التطبيق على جوالك</b>${installEv ? "" : "<br>من سفاري: اضغط زر المشاركة، ثم \"إضافة إلى الشاشة الرئيسية\""}</span>${installEv ? '<button class="btn" data-act="install">تثبيت</button>' : ""}</div>`;
+const timeBox = () => `<div class="stack" style="gap:8px"><b>وقت السؤال بالثواني</b><div class="seg four">${[30, 45, 60, 90].map(n => `<button data-act="secs" data-n="${n}" aria-pressed="${P.secs === n}">${n}</button>`).join("")}</div></div>`;
 const V = {
   home: () => `${SCENE}<div class="hero"><h1>حيّاكم في مجلس عمر</h1><p class="soft">فريقين، شاشة وحدة، وكل سؤال يطلع مرة وحدة بس</p></div>
   ${S.game ? `<div class="resume row between"><b>عندكم لعبة ما كملت: ${S.game.type === "cats" ? "تحدي الفئات" : "لوحة الحروف"}</b><button class="btn" data-act="resume">كمّل اللعبة</button></div>` : ""}
@@ -70,7 +71,7 @@ const V = {
     const cats = S.kind === "cats"; S.pick = S.pick.filter(catOk);
     return `<div class="stack"><h1>${cats ? "تحدي الفئات" : "لوحة الحروف"}</h1>
     <div class="names"><label class="a">الفريق الأول<input id="n0" maxlength="24" placeholder="اكتب الاسم" autocomplete="off" value="${esc(P.names[0])}"></label><label class="b">الفريق الثاني<input id="n1" maxlength="24" placeholder="اكتب الاسم" autocomplete="off" value="${esc(P.names[1])}"></label></div>
-    <div class="stack" style="gap:8px"><b>وقت السؤال بالثواني</b><div class="seg four">${[30, 45, 60, 90].map(n => `<button data-act="secs" data-n="${n}" aria-pressed="${P.secs === n}">${n}</button>`).join("")}</div></div>
+    ${timeBox()}
     ${cats ? `<div class="row between"><h2>اختاروا 6 فئات (${S.pick.length} من 6)</h2><button class="btn" data-act="rand">اختيار عشوائي</button></div>
     ${GROUPS.map(([t, cs]) => `<div class="stack" style="gap:8px"><h3>${t}</h3><div class="pick">${cs.map(c => { const ok = catOk(c); return `<button data-act="cat" data-c="${c}" aria-pressed="${S.pick.includes(c)}" ${ok ? "" : "disabled"}><b>${c}</b><small>${ok ? count({ c }) + " سؤال جديد" : "ما تكفي للعبة كاملة"}</small></button>`; }).join("")}</div></div>`).join("")}`
       : `<div class="stack" style="gap:8px"><b>الفوز باللعبة</b><div class="seg">${[[1, "جولة وحدة"], [2, "أول من يفوز بجولتين"], [3, "أول من يفوز بثلاث"]].map(([n, t]) => `<button data-act="need" data-n="${n}" aria-pressed="${S.need === n}">${t}</button>`).join("")}</div></div>
@@ -78,11 +79,13 @@ const V = {
     <div class="${cats ? "dock" : ""}"><button class="btn main big wide" data-act="start" ${cats && S.pick.length !== 6 ? "disabled" : ""}>${cats && S.pick.length < 6 ? `اختاروا ${6 - S.pick.length} بعد` : "يلا نبدأ"}</button></div></div>`;
   },
   play: () => S.game ? (S.game.type === "cats" ? catsView() : hexView()) : V.home(),
+  settings: () => `<div class="stack"><h1>الإعدادات</h1>${timeBox()}
+    <button class="line" data-act="bank"><span><b>بنك الأسئلة</b><br><span class="soft">باقي ${bank().filter(q => !seen.has(q.id)).length} سؤال ما طلع لكم. من هنا تزيدون أسئلة أو تمسحون السجل.</span></span><span aria-hidden="true">‹</span></button></div>`,
   bank: () => {
     const all = bank(), left = all.filter(q => !seen.has(q.id)).length;
     const [k, n] = draft.t.split(":");
     const opts = `<optgroup label="الفئات">${E.CAT_NAMES.map(c => `<option value="c:${c}" ${draft.t === "c:" + c ? "selected" : ""}>${c}</option>`).join("")}</optgroup><optgroup label="الحروف">${E.ABC.map(l => `<option value="l:${l}" ${draft.t === "l:" + l ? "selected" : ""}>حرف ${l}</option>`).join("")}</optgroup>`;
-    return `<div class="stack"><div><h1>بنك الأسئلة</h1><p><span class="total">${left}</span> سؤال ما طلع لكم للحين، من أصل ${all.length}</p>
+    return `<div class="stack"><div><button class="btn" data-act="settings" style="margin-bottom:14px">رجوع للإعدادات</button><h1>بنك الأسئلة</h1><p><span class="total">${left}</span> سؤال ما طلع لكم للحين، من أصل ${all.length}</p>
     <p class="soft">أي سؤال ينعرض ينحذف من السحب على طول، حتى لو بدلتوه أو تراجعتوا عنه أو بدأتوا لعبة جديدة.</p>${storageOk ? "" : "<p><b>المتصفح مانع الحفظ، فالسجل بيضيع إذا قفلت الصفحة.</b></p>"}</div>
     <div class="bars">${E.CAT_NAMES.map(c => { const l = count({ c }), t = all.filter(q => q.c === c).length; return `<div class="bar"><div class="row between"><b>${c}</b><span>${l} من ${t}</span></div><div class="track"><i style="width:${l / t * 100}%"></i></div></div>`; }).join("")}</div>
     <h2>الحروف</h2><div class="abc">${E.ABC.map(l => { const x = count({ l }); return `<div class="${x ? "" : "zero"}"><b>${l}</b>${x}</div>`; }).join("")}</div>
@@ -140,7 +143,6 @@ function modal() {
 function render(top) {
   if (!V[S.view]) S.view = "home";
   $("#main").innerHTML = V[S.view](); $("#modal").innerHTML = modal();
-  $("#bankBtn").textContent = bank().filter(q => !seen.has(q.id)).length + " سؤال جديد";
   const open = !!$(".veil"); document.body.style.overflow = open ? "hidden" : ""; $("#main").inert = open;
   if (open) $(".sheet").focus({ preventScroll: true });
   if (top) scrollTo(0, 0);
@@ -159,7 +161,7 @@ function toSecond() { const o = S.game.open; o.phase = 1; o.two = false; clock(o
 /* ---------- الأفعال ---------- */
 const snap = () => { hist.push(JSON.stringify({ ...S.game, open: null })); if (hist.length > 30) hist.shift(); };
 const mix = a => { a = [...a]; for (let i = a.length; i > 1;) { const j = Math.floor(Math.random() * i--); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-const noQ = where => toast(`خلصت الأسئلة الجديدة في ${where}. زيدوا أسئلة من البنك، وما راح نكرر عليكم.`);
+const noQ = where => toast(`خلصت الأسئلة الجديدة في ${where}. زيدوا أسئلة من الإعدادات، وما راح نكرر عليكم.`);
 function newLetters() {
   const ok = lettersOk(); if (ok.length < 25) return null;
   // نقدّم الحروف اللي باقي فيها أسئلة أكثر عشان البنك يخلص بالتساوي
@@ -188,11 +190,11 @@ const act = {
     } catch { b.disabled = false; t.textContent = "تحديث"; toast("ما قدرنا نحدّث. تأكد من النت وجرب مرة ثانية."); }
   },
   async install() { const e = installEv; installEv = null; if (e) { e.prompt(); await e.userChoice; } render(); },
-  home() { S.view = "home"; render(true); }, bank() { S.view = "bank"; render(true); }, resume() { S.view = "play"; render(true); },
+  home() { S.view = "home"; render(true); }, bank() { S.view = "bank"; render(true); }, settings() { S.view = "settings"; render(true); }, resume() { S.view = "play"; render(true); },
   setup(d) { S.kind = d.k; S.view = "setup"; render(true); },
   secs(d) { P.secs = +d.n; saveP(); render(); }, need(d) { S.need = +d.n; render(); },
   cat(d) { const i = S.pick.indexOf(d.c); if (i >= 0) S.pick.splice(i, 1); else if (S.pick.length < 6) S.pick.push(d.c); else return toast("اخترتوا 6، شيلوا وحدة أول"); render(); },
-  rand() { S.pick = mix(E.CAT_NAMES.filter(catOk)).slice(0, 6); if (S.pick.length < 6) toast("باقي أقل من 6 فئات كاملة. زيدوا أسئلة من البنك."); render(); },
+  rand() { S.pick = mix(E.CAT_NAMES.filter(catOk)).slice(0, 6); if (S.pick.length < 6) toast("باقي أقل من 6 فئات كاملة. زيدوا أسئلة من الإعدادات."); render(); },
   start() { startGame(S.kind); },
   tile(d) {
     const g = S.game, [ci, v] = d.id.split("-"), c = g.cats[ci], q = take({ c, v: +v }); if (!q) return noQ(`${c} ${v}`);
