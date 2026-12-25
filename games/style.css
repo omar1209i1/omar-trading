@@ -29,6 +29,7 @@ main{max-width:1160px;margin:auto;padding:clamp(18px,3vw,34px) max(16px,3vw) 48p
 
 label{display:grid;gap:6px;font-weight:600}
 input,select,textarea{width:100%;min-height:48px;border:2px solid transparent;border-radius:12px;background:var(--cream);color:var(--ink);padding:8px 12px;font-size:16px}
+.line{display:flex;justify-content:space-between;align-items:center;gap:14px;width:100%;text-align:start;background:var(--lift);border-radius:14px;padding:14px 16px}.line>:last-child{font-size:28px}
 .names{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.names .a input{border-color:var(--a)}.names .b input{border-color:var(--b)}
 .seg{display:flex;flex-wrap:wrap;gap:8px}.seg button{background:var(--lift);border-radius:10px;padding:6px 16px}.seg [aria-pressed=true]{background:var(--cream);color:var(--ink);font-weight:700}
 .pick{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
