@@ -9,8 +9,9 @@ button,input,select,textarea{font:inherit;color:inherit}
 button{border:0;cursor:pointer;min-height:44px;background:none;touch-action:manipulation}
 button:disabled{cursor:default;opacity:.45}
 :focus-visible{outline:3px solid var(--dot);outline-offset:3px}
-header{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px max(16px,4vw);padding-top:max(10px,env(safe-area-inset-top));background:var(--deep)}
-.brand{display:flex;align-items:center;gap:10px;font:25px/1 Lalezar,Tahoma,sans-serif;padding:0}.brand svg{width:44px;height:44px}
+header{display:flex;align-items:center;gap:12px;padding:10px max(16px,4vw);padding-top:max(10px,env(safe-area-inset-top));background:var(--deep)}
+.brand{margin-inline-end:auto;display:flex;align-items:center;gap:10px;font:25px/1 Lalezar,Tahoma,sans-serif;padding:0}.brand svg{width:44px;height:44px}
+[hidden]{display:none!important}header .pill{padding-inline:14px;white-space:nowrap}#upBtn{background:var(--cream);color:var(--ink)}#upBtn:disabled{opacity:.7}
 .sadu{height:22px;background:var(--deep) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='66' height='22'%3E%3Cpath fill='%23fff7ea' d='M0 0h66v2H0zM0 20h66v2H0z'/%3E%3Cpath fill='%23ff8a1f' d='M0 4l11 14H0zM66 4v14H55z'/%3E%3Cpath fill='%231fbfb0' d='M33 4l11 14H22z'/%3E%3Cpath fill='%23fff7ea' d='M11 4h22L22 18zM33 4h22L44 18z'/%3E%3Ccircle cx='22' cy='9' r='3' fill='%23ff5c8a'/%3E%3Ccircle cx='44' cy='9' r='3' fill='%233b1438'/%3E%3C/svg%3E") repeat-x center}
 main{max-width:1160px;margin:auto;padding:clamp(18px,3vw,34px) max(16px,3vw) 48px}
 .pill,.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border-radius:12px;padding:8px 18px;font-weight:600;background:var(--lift);text-align:center}

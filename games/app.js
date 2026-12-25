@@ -177,6 +177,16 @@ function startGame(kind) {
   S.view = "play"; render(true);
 }
 const act = {
+  async update() {
+    const b = $("#upBtn"), t = b.querySelector("span"); b.disabled = true; t.textContent = "لحظة...";
+    try {
+      const urls = ["./", ...[...document.querySelectorAll("script[src],link[href='style.css']")].map(x => x.src || x.href)].map(u => new URL(u, location.href).href), stop = AbortSignal.timeout(20000);
+      const olds = await Promise.all(urls.map(async u => { const h = await window.caches?.match(u); return h ? h.text() : ""; }));
+      const news = await Promise.all(urls.map(async u => { const r = await fetch(u, { cache: "reload", signal: stop }); if (!r.ok) throw r; return r.text(); }));
+      try { sessionStorage.setItem("majlis-up", olds.some((x, i) => x !== news[i]) ? "نزل التحديث الجديد" : "عندك آخر نسخة"); } catch {}
+      location.reload();
+    } catch { b.disabled = false; t.textContent = "تحديث"; toast("ما قدرنا نحدّث. تأكد من النت وجرب مرة ثانية."); }
+  },
   async install() { const e = installEv; installEv = null; if (e) { e.prompt(); await e.userChoice; } render(); },
   home() { S.view = "home"; render(true); }, bank() { S.view = "bank"; render(true); }, resume() { S.view = "play"; render(true); },
   setup(d) { S.kind = d.k; S.view = "setup"; render(true); },
@@ -272,6 +282,8 @@ async function connect() {
 addEventListener("beforeinstallprompt", e => { e.preventDefault(); installEv = e; if (S.view === "home") render(); });
 addEventListener("appinstalled", () => { installEv = null; if (S.view === "home") render(); });
 if (!inClaude) {
+  $("#upBtn").hidden = false;
+  try { const m = sessionStorage.getItem("majlis-up"); if (m) { sessionStorage.removeItem("majlis-up"); toast(m); } } catch {}
   navigator.serviceWorker?.register("sw.js").catch(() => {});
   navigator.storage?.persist?.().catch(() => {}); // عشان المتصفح ما يمسح سجل الأسئلة
 }
