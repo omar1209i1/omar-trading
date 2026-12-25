@@ -7,7 +7,10 @@ let storageOk = true;
 const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { storageOk = false; } };
 
 /* P: الدائم (سجل الأسئلة المحروقة والأسئلة المضافة). S: الجلسة واللعبة الحالية. */
-const P = load(KEY, { epoch: 0, seen: [], extra: [], names: ["فريق النشامى", "فريق الذيابة"], secs: 60 });
+const P = load(KEY, { epoch: 0, seen: [], extra: [], names: ["", ""], secs: 60 });
+// النسخة الأولى كانت تعبي أسماء جاهزة، نفضيها إذا ما غيرها المستخدم
+P.names = P.names.map((n, i) => n === ["فريق النشامى", "فريق الذيابة"][i] ? "" : n);
+const nm = i => P.names[i] || ["الفريق الأول", "الفريق الثاني"][i];
 let seen = new Set(P.seen);
 let S = load(GKEY, { view: "home", game: null, pick: [], need: 1 });
 let hist = [], sampler = null, busy = false, resetArm = false, draft = { t: "c:" + E.CAT_NAMES[0], v: "200", q: "", a: "" };
@@ -47,6 +50,10 @@ const ICON_CATS = `<svg viewBox="0 0 116 110" aria-hidden="true">${[0, 1, 2].map
 const ICON_HEX = `<svg viewBox="0 0 116 110" aria-hidden="true">${[[38, 24, "ع", "#ff8a1f"], [78, 24, "م", "#fff7ea"], [18, 57, "ر", "#fff7ea"], [58, 57, "ن", "#ff8a1f"], [98, 57, "ك", "#fff7ea"], [38, 90, "ل", "#ff8a1f"], [78, 90, "ب", "#fff7ea"]].map(([x, y, t, c]) => `<path d="${hexPath(x, y, 21)}" fill="${c}"/><text x="${x}" y="${y + 7}" text-anchor="middle" font-family="Lalezar" font-size="22" fill="#2b0d29">${t}</text>`).join("")}</svg>`;
 
 /* ---------- الشاشات ---------- */
+const GROUPS = [["معلومات عامة", ["جغرافيا", "عواصم وعملات", "أعلام", "تاريخ", "السعودية والخليج", "اختراعات وأوائل"]], ["دين ولغة", ["إسلاميات", "قصص الأنبياء", "لغة وأمثال"]],
+  ["علوم وطبيعة", ["علوم", "فضاء", "جسم الإنسان", "حيوانات"]], ["ترفيه", ["أفلام وكرتون", "مسلسلات", "أنمي", "ألعاب فيديو", "خمّن الإيموجي"]],
+  ["رياضة وسيارات", ["كرة قدم", "رياضة منوعة", "سيارات"]], ["منوعات", ["ألغاز", "حساب سريع", "شركات وشعارات", "تقنية", "أكل وطبخ"]]];
+const qText = s => { const m = s.match(/^[^\p{L}\p{N}]*[\p{Extended_Pictographic}\p{RI}][^\p{L}\p{N}]*/u); return (m ? `<div class="emoji">${esc(m[0].trim())}</div>` : "") + `<p class="q">${esc(m ? s.slice(m[0].length) : s)}</p>`; };
 const catOk = c => [200, 400, 600].every(v => count({ c, v }) >= 2);
 const lettersOk = () => E.ABC.filter(l => count({ l }) >= 2);
 /* التثبيت: يطلع فقط في نسخة الويب، ويختفي إذا انفتح كتطبيق */
@@ -62,13 +69,13 @@ const V = {
   setup: () => {
     const cats = S.kind === "cats"; S.pick = S.pick.filter(catOk);
     return `<div class="stack"><h1>${cats ? "تحدي الفئات" : "لوحة الحروف"}</h1>
-    <div class="names"><label class="a">الفريق الأول<input id="n0" maxlength="24" value="${esc(P.names[0])}"></label><label class="b">الفريق الثاني<input id="n1" maxlength="24" value="${esc(P.names[1])}"></label></div>
-    <div class="stack" style="gap:8px"><b>وقت السؤال</b><div class="seg">${[30, 45, 60, 90].map(n => `<button data-act="secs" data-n="${n}" aria-pressed="${P.secs === n}">${n} ثانية</button>`).join("")}</div></div>
+    <div class="names"><label class="a">الفريق الأول<input id="n0" maxlength="24" placeholder="اكتب الاسم" autocomplete="off" value="${esc(P.names[0])}"></label><label class="b">الفريق الثاني<input id="n1" maxlength="24" placeholder="اكتب الاسم" autocomplete="off" value="${esc(P.names[1])}"></label></div>
+    <div class="stack" style="gap:8px"><b>وقت السؤال بالثواني</b><div class="seg four">${[30, 45, 60, 90].map(n => `<button data-act="secs" data-n="${n}" aria-pressed="${P.secs === n}">${n}</button>`).join("")}</div></div>
     ${cats ? `<div class="row between"><h2>اختاروا 6 فئات (${S.pick.length} من 6)</h2><button class="btn" data-act="rand">اختيار عشوائي</button></div>
-    <div class="pick">${E.CAT_NAMES.map(c => { const ok = catOk(c); return `<button data-act="cat" data-c="${c}" aria-pressed="${S.pick.includes(c)}" ${ok ? "" : "disabled"}><b>${c}</b><small>${ok ? count({ c }) + " سؤال جديد" : "ما تكفي للعبة كاملة"}</small></button>`; }).join("")}</div>`
+    ${GROUPS.map(([t, cs]) => `<div class="stack" style="gap:8px"><h3>${t}</h3><div class="pick">${cs.map(c => { const ok = catOk(c); return `<button data-act="cat" data-c="${c}" aria-pressed="${S.pick.includes(c)}" ${ok ? "" : "disabled"}><b>${c}</b><small>${ok ? count({ c }) + " سؤال جديد" : "ما تكفي للعبة كاملة"}</small></button>`; }).join("")}</div></div>`).join("")}`
       : `<div class="stack" style="gap:8px"><b>الفوز باللعبة</b><div class="seg">${[[1, "جولة وحدة"], [2, "أول من يفوز بجولتين"], [3, "أول من يفوز بثلاث"]].map(([n, t]) => `<button data-act="need" data-n="${n}" aria-pressed="${S.need === n}">${t}</button>`).join("")}</div></div>
       <p class="soft">الفريق البرتقالي يوصل من فوق لتحت، والفريق الفيروزي يوصل من الجنب للجنب. الجواب لازم يبدأ بحرف الخلية، بدون حساب "ال" التعريف.</p>`}
-    <button class="btn main big" data-act="start" ${cats && S.pick.length !== 6 ? "disabled" : ""}>يلا نبدأ</button></div>`;
+    <div class="${cats ? "dock" : ""}"><button class="btn main big wide" data-act="start" ${cats && S.pick.length !== 6 ? "disabled" : ""}>${cats && S.pick.length < 6 ? `اختاروا ${6 - S.pick.length} بعد` : "يلا نبدأ"}</button></div></div>`;
   },
   play: () => S.game ? (S.game.type === "cats" ? catsView() : hexView()) : V.home(),
   bank: () => {
@@ -90,8 +97,8 @@ const V = {
   }
 };
 
-const turnTxt = g => `الدور على ${esc(P.names[g.turn])}`;
-function teams(g, body) { return `<div class="score">${[0, 1].map(i => `<div class="team ${T[i]} ${g.turn === i ? "on" : ""}"><strong>${esc(P.names[i])}</strong>${body(i)}</div>`).join("")}</div>`; }
+const turnTxt = g => `الدور على ${esc(nm(g.turn))}`;
+function teams(g, body) { return `<div class="score">${[0, 1].map(i => `<div class="team ${T[i]} ${g.turn === i ? "on" : ""}"><strong>${esc(nm(i))}</strong>${body(i)}</div>`).join("")}</div>`; }
 const tools = `<div class="row tools"><button class="btn" data-act="turn">بدّل الدور</button><button class="btn" data-act="undo">تراجع</button><button class="btn" data-act="end">إنهاء اللعبة</button></div>`;
 function catsView() {
   const g = S.game;
@@ -114,16 +121,16 @@ function modal() {
   const wrap = x => `<div class="veil" role="dialog" aria-modal="true"><div class="sadu"></div><div class="sheet" tabindex="-1">${x}</div></div>`;
   if (g.over) {
     const s = g.type === "cats" ? g.score : g.wins, w = s[0] === s[1] ? -1 : s[0] > s[1] ? 0 : 1;
-    return wrap(`<div class="winner ${w < 0 ? "c" : T[w]}"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 3 91 26v48L50 97 9 74V26z" fill="#3b1438"/><path d="M30 28h40v14q0 22-20 24-20-2-20-24zM45 64h10v10h10v8H35v-8h10z" fill="#ffd27a"/><circle cx="50" cy="44" r="8" fill="#ff5c8a"/></svg><h1>${w < 0 ? "تعادل!" : "مبروك " + esc(P.names[w])}</h1></div>
-    <div class="score">${[0, 1].map(i => `<div class="team on ${T[i]}"><strong>${esc(P.names[i])}</strong><span class="n">${s[i]}</span></div>`).join("")}</div>
+    return wrap(`<div class="winner ${w < 0 ? "c" : T[w]}"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 3 91 26v48L50 97 9 74V26z" fill="#3b1438"/><path d="M30 28h40v14q0 22-20 24-20-2-20-24zM45 64h10v10h10v8H35v-8h10z" fill="#ffd27a"/><circle cx="50" cy="44" r="8" fill="#ff5c8a"/></svg><h1>${w < 0 ? "تعادل!" : "مبروك " + esc(nm(w))}</h1></div>
+    <div class="score">${[0, 1].map(i => `<div class="team on ${T[i]}"><strong>${esc(nm(i))}</strong><span class="n">${s[i]}</span></div>`).join("")}</div>
     <div class="row center"><button class="btn main" data-act="again">لعبة جديدة بأسئلة جديدة</button><button class="btn" data-act="quit">الرئيسية</button></div>`);
   }
-  if (g.win && !o) return wrap(`<div class="winner ${T[g.win - 1]}"><h1>${esc(P.names[g.win - 1])} وصّل الطريق!</h1><p>${g.wins[0]} مقابل ${g.wins[1]}</p></div><div class="hexwrap" style="width:min(100%,360px)">${hexView().match(/<svg[\s\S]*?<\/svg>/)[0].replace(/data-act="cell"|tabindex="0"|role="button"/g, "")}</div><div class="row center"><button class="btn main" data-act="next">الجولة التالية</button></div>`);
+  if (g.win && !o) return wrap(`<div class="winner ${T[g.win - 1]}"><h1>${esc(nm(g.win - 1))} وصّل الطريق!</h1><p>${g.wins[0]} مقابل ${g.wins[1]}</p></div><div class="hexwrap" style="width:min(100%,360px)">${hexView().match(/<svg[\s\S]*?<\/svg>/)[0].replace(/data-act="cell"|tabindex="0"|role="button"/g, "")}</div><div class="row center"><button class="btn main" data-act="next">الجولة التالية</button></div>`);
   const q = o.q, pts = o.v * (o.dbl ? 2 : 1), who = o.phase ? 1 - o.team : o.team;
   return wrap(`<div class="from">${g.type === "cats" ? `<b>${pts}</b>${esc(q.c)}${o.dbl ? " (دبل)" : ""}` : `<b style="font-size:46px">${q.l}</b>جوابه يبدأ بهذا الحرف`}</div>
-  <p class="q">${esc(q.q)}</p>
-  ${o.show ? `<div class="ans">${esc(q.a)}</div><b>مين جاوب صح؟</b><div class="give">${[0, 1].map(i => `<button class="btn big ${T[i]}" data-act="give" data-i="${i}">${esc(P.names[i])}</button>`).join("")}<button class="btn none" data-act="give" data-i="-1">محد عرفها</button></div>`
-    : `<div><b>${g.type === "cats" || o.phase ? "الفرصة لـ" + esc(P.names[who]) : "الأسرع يجاوب"}</b><div class="clock" id="clock"></div><div class="track ${g.type === "cats" || o.phase ? T[who] : ""}"><i id="fill"></i></div></div>
+  ${qText(q.q)}
+  ${o.show ? `<div class="ans">${esc(q.a)}</div><b>مين جاوب صح؟</b><div class="give">${[0, 1].map(i => `<button class="btn big ${T[i]}" data-act="give" data-i="${i}">${esc(nm(i))}</button>`).join("")}<button class="btn none" data-act="give" data-i="-1">محد عرفها</button></div>`
+    : `<div><b>${g.type === "cats" || o.phase ? "الفرصة عند " + esc(nm(who)) : "الأسرع يجاوب"}</b><div class="clock" id="clock"></div><div class="track ${g.type === "cats" || o.phase ? T[who] : ""}"><i id="fill"></i></div></div>
     <button class="btn main big" data-act="show">أظهر الجواب</button>
     <div class="row center">${g.type === "cats" ? `<button class="btn" data-act="more" ${g.aids[who].more ? "disabled" : ""}>30 ثانية زيادة</button><button class="btn" data-act="two" ${g.aids[who].two || o.two ? "disabled" : ""}>${o.two ? "لهم جوابين" : "جاوبوا مرتين"}</button>${o.phase ? "" : `<button class="btn" data-act="pass">انقل للفريق الثاني</button>`}` : `<button class="btn" data-act="restart">أعد الوقت</button>`}
     <button class="btn" data-act="swap">بدّل السؤال</button></div>`}
@@ -224,7 +231,7 @@ const act = {
 };
 document.addEventListener("click", e => { const b = e.target.closest("[data-act]"); if (b && !b.disabled) act[b.dataset.act](b.dataset); });
 document.addEventListener("keydown", e => { const c = e.target.closest && e.target.closest(".cell[tabindex]"); if (c && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); act.cell(c.dataset); } });
-document.addEventListener("input", e => { const t = e.target; if (t.id === "n0" || t.id === "n1") { const i = +t.id[1]; P.names[i] = t.value.trim() || ["الفريق الأول", "الفريق الثاني"][i]; saveP(); } if (/^f[tvqa]$/.test(t.id)) draft[t.id[1]] = t.value; });
+document.addEventListener("input", e => { const t = e.target; if (t.id === "n0" || t.id === "n1") { const i = +t.id[1]; P.names[i] = t.value.trim(); saveP(); } if (/^f[tvqa]$/.test(t.id)) draft[t.id[1]] = t.value; });
 document.addEventListener("change", e => { if (e.target.id === "ft") render(); });
 document.addEventListener("submit", e => {
   e.preventDefault(); const [k, n] = draft.t.split(":"), q = { ...(k === "l" ? { l: n } : { c: n, v: +draft.v }), q: draft.q.trim(), a: draft.a.trim() };
