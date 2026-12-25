@@ -1,6 +1,6 @@
 // يخلي التطبيق يفتح بدون نت، ويجيب أحدث نسخة إذا النت موجود
-const C = "majlis-v7", FONT = /^https:\/\/fonts\.(googleapis|gstatic)\.com\//;
-const FILES = ["./", "style.css", "questions.js", "questions2.js", "questions3.js", "questions4.js", "letters.js", "engine.js", "art.js", "app.js", "manifest.json", "icon-192.png"];
+const C = "majlis-v8", FONT = /^https:\/\/fonts\.(googleapis|gstatic)\.com\//;
+const FILES = ["./", "style.css", "questions.js", "questions2.js", "questions3.js", "questions4.js", "questions5.js", "pics.js", "letters.js", "engine.js", "art.js", "app.js", "manifest.json", "icon-192.png"];
 self.addEventListener("install", e => { self.skipWaiting(); e.waitUntil(caches.open(C).then(c => c.addAll(FILES))); });
 self.addEventListener("activate", e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith("majlis-") && k !== C).map(k => caches.delete(k)))).then(() => clients.claim())));
 const put = (q, r) => { if (r.ok) { const x = r.clone(); caches.open(C).then(c => c.put(q, x)); } return r; };

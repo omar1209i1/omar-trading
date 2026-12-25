@@ -52,12 +52,34 @@ const ICON_HEX = `<svg viewBox="0 0 116 110" aria-hidden="true">${[[38, 24, "ع"
 /* ---------- الشاشات ---------- */
 // فئات الكلمة السرية: واحد يشوف الكلمة لحاله، وبعدها يبدأ الوقت
 const SECRET = { "ولا كلمة": "مثّلها بدون ولا كلمة ولا صوت", "مثّل الفيلم": "مثّل اسم الفيلم أو المسلسل بدون كلام", "ارسمها": "ارسمها على ورقة، بدون حروف ولا أرقام", "كلمات ممنوعة": "اشرحها لفريقك بدون ما تقول الكلمة ولا الممنوعات" };
-const GROUPS = [["تحديات", ["ولا كلمة", "مثّل الفيلم", "ارسمها", "كلمات ممنوعة", "عدّ خمسة"]], ["السعودية", ["السعودية والخليج", "الكرة السعودية", "المنطقة الوسطى", "المنطقة الغربية", "المنطقة الشرقية", "الجنوب"]], ["دول", ["جغرافيا", "عواصم وعملات", "أعلام", "معالم ومدن"]],
-  ["إسلامي", ["إسلاميات", "القرآن الكريم", "السيرة والصحابة", "قصص الأنبياء", "أحاديث"]], ["عام", ["تاريخ", "اختراعات وأوائل", "شركات وشعارات", "تقنية", "سيارات", "عالم الطيران", "أكل وطبخ"]],
-  ["تفكير", ["ألغاز", "مين أنا؟", "خمّن الإيموجي", "أمثال بالإيموجي", "الدخيل", "صح ولا خطأ", "رتّب الحروف", "ركّز شوي", "حساب سريع"]], ["فن وألعاب", ["أفلام وكرتون", "مسلسلات", "فن خليجي", "أنمي", "ألعاب فيديو", "أبطال خارقون"]],
-  ["رياضة", ["كرة قدم", "كأس العالم", "نجوم الكرة", "دوري أبطال أوروبا", "NBA", "مصارعة", "UFC", "رياضة منوعة"]], ["علوم وطبيعة", ["علوم", "فضاء", "جسم الإنسان", "طب وصحة", "حيوانات", "نباتات وفواكه"]],
+const BID = "مين يزيد؟", FAST = "تحدي 10 ثواني", PIC = ["وش هالظل؟", "صورة مقرّبة", "خريطة الدولة"];
+const plain = c => !SECRET[c] && c !== BID && c !== FAST;
+/* وسائل المساعدة: كل فريق يختار 3 قبل اللعبة. pre = تتفعل قبل فتح السؤال */
+const AIDS = { dbl: ["دبل النقاط", "نقاط السؤال الجاي ضعف", 1], steal: ["الخصم", "إذا جاوبتوا صح ينقص من خصمكم نفس النقاط", 1], opts: ["أربع خيارات", "يطلع لكم الجواب بين 4 خيارات"], hint: ["تلميح", "أول حرف وعدد الحروف"],
+  call: ["اتصل بصديق", "دقيقة زيادة تكلمون فيها أي أحد"], more: ["30 ثانية زيادة", "وقت إضافي"], two: ["جاوبوا مرتين", "لكم محاولتين"], mute: ["سكّتهم", "الفريق الثاني ما ياخذ فرصة في السؤال"] };
+const KIT = ["dbl", "more", "two"], kitOf = (g, i) => (g.kit || [KIT, KIT])[i];
+const noOpts = ["صح ولا خطأ", "عدّ خمسة", "سؤال بالعكس", "الدخيل"], noHint = ["صح ولا خطأ", "عدّ خمسة", "سؤال بالعكس"];
+const aidFits = (k, c) => k === "opts" ? plain(c) && !noOpts.includes(c) : k === "hint" ? plain(c) && !noHint.includes(c) : k === "two" ? plain(c) : c !== FAST && c !== BID;
+const bare = a => a.replace(/\(.*?\)/g, "").trim();
+function hintOf(a) { const s = bare(a), n = [...s.replace(/[^\p{L}\p{N}]/gu, "")].length, w = s.split(/\s+/).length; return `يبدأ بـ "${[...s][0]}"، ${/^[\d.,%]+$/.test(s) ? "وعدد الخانات" : "وعدد الحروف"} ${n}${w > 1 ? "، في " + w + " كلمات" : ""}`; }
+function optsOf(q) {
+  const num = x => /\d/.test(x.a), w = x => x.q.split(" ")[0], used = new Set([E.norm(q.a)]), out = [q.a];
+  const rank = x => (num(x) === num(q) ? 4 : 0) + (w(x) === w(q) ? 2 : 0) + (x.v === q.v ? 1 : 0);
+  for (const x of mix(bank().filter(x => x.c === q.c)).sort((a, b) => rank(b) - rank(a))) if (out.length < 4 && !used.has(E.norm(x.a))) { used.add(E.norm(x.a)); out.push(x.a); }
+  return mix(out);
+}
+const GROUPS = [["تحديات", ["ولا كلمة", "مثّل الفيلم", "ارسمها", "كلمات ممنوعة", "عدّ خمسة"]], ["صور", PIC], ["سرعة وحماس", [BID, FAST, "سؤال بالعكس"]], ["السعودية", ["السعودية والخليج", "الكرة السعودية", "المنطقة الوسطى", "المنطقة الغربية", "المنطقة الشرقية", "الجنوب"]], ["دول", ["جغرافيا", "عواصم وعملات", "أعلام", "معالم ومدن"]],
+  ["إسلامي", ["إسلاميات", "القرآن الكريم", "السيرة والصحابة", "قصص الأنبياء", "أحاديث"]], ["عام", ["تاريخ", "اختراعات وأوائل", "شركات وشعارات", "تقنية", "سيارات", "عالم الطيران", "أكل وطبخ"]], ["ثقافة وحياة", ["رؤية 2030", "فلوس واقتصاد", "قهوة", "عطور وأزياء", "البر والإبل والصقور"]],
+  ["تفكير", ["ألغاز", "مين أنا؟", "خمّن الإيموجي", "أمثال بالإيموجي", "الدخيل", "صح ولا خطأ", "رتّب الحروف", "ركّز شوي", "حساب سريع"]], ["فن وألعاب", ["أفلام وكرتون", "مسلسلات", "فن خليجي", "أنمي", "ون بيس", "ألعاب فيديو", "ماينكرافت", "أبطال خارقون", "مارفل", "هاري بوتر"]],
+  ["رياضة", ["كرة قدم", "كأس العالم", "نجوم الكرة", "دوري أبطال أوروبا", "الدوري الإنجليزي", "الدوري الإسباني", "فورمولا 1", "NBA", "مصارعة", "UFC", "رياضة منوعة"]], ["علوم وطبيعة", ["علوم", "فضاء", "جسم الإنسان", "طب وصحة", "حيوانات", "نباتات وفواكه"]],
   ["لغة وأدب", ["لغة وأمثال", "شعر وأدب", "روايات", "نحو وإعراب", "لهجات"]]];
-const qText = s => { const m = s.match(/^[^\p{L}\p{N}]*[\p{Extended_Pictographic}\p{RI}][^\p{L}\p{N}]*/u); const e = m ? [...m[0].trim()] : []; return (e.length > 20 ? `<div class="emgrid">${e.map(x => `<i>${x}</i>`).join("")}</div>` : m ? `<div class="emoji">${esc(m[0].trim())}</div>` : "") + `<p class="q">${esc(m ? s.slice(m[0].length) : s)}</p>`; };
+// صورة السؤال: ظل، أو جزء مقرّب، أو خريطة. وقت الجواب تطلع كاملة بألوانها
+function picOf(k, id, show) {
+  if (k === "m") return `<svg class="pic" viewBox="0 0 200 160" aria-hidden="true"><path fill="#ff8a1f" d="${PICS.MAPS[id]}"/></svg>`;
+  const [x, y, w] = PICS.ZOOM[id] || [], z = k === "z" && !show;
+  return `<svg class="pic card${k === "s" && !show ? " shade" : ""}" viewBox="${z ? `${x} ${y} ${w} ${w}` : "-2 -2 36 36"}" aria-hidden="true">${PICS.ICONS[id]}</svg>`;
+}
+const qText = (s, show) => { const g = s.match(/\s*\[([szm]):(.+?)\]/); if (g) return picOf(g[1], g[2], show) + `<p class="q">${esc(s.replace(g[0], ""))}</p>`;  const m = s.match(/^[^\p{L}\p{N}]*[\p{Extended_Pictographic}\p{RI}][^\p{L}\p{N}]*/u); const e = m ? [...m[0].trim()] : []; return (e.length > 20 ? `<div class="emgrid">${e.map(x => `<i>${x}</i>`).join("")}</div>` : m ? `<div class="emoji">${esc(m[0].trim())}</div>` : "") + `<p class="q">${esc(m ? s.slice(m[0].length) : s)}</p>`; };
 const catOk = c => [200, 400, 600].every(v => count({ c, v }) >= 2);
 const lettersOk = () => E.ABC.filter(l => count({ l }) >= 2);
 /* التثبيت: يطلع فقط في نسخة الويب، ويختفي إذا انفتح كتطبيق */
@@ -72,17 +94,18 @@ const V = {
   <div class="games"><button class="game a" data-act="setup" data-k="cats"><span><h2>تحدي الفئات</h2>6 فئات، 36 سؤال، ونقاط من 200 إلى 600</span>${ICON_CATS}</button>
   <button class="game b" data-act="setup" data-k="hex"><span><h2>لوحة الحروف</h2>جاوب بالحرف ووصّل طرفك قبل خصمك</span>${ICON_HEX}</button></div>${installBox()}`,
   setup: () => {
-    const cats = S.kind === "cats"; S.pick = S.pick.filter(catOk);
+    const cats = S.kind === "cats"; S.kit ||= [[...KIT], [...KIT]]; const kitOk = S.kit.every(k => k.length === 3); S.pick = S.pick.filter(catOk);
     return `<div class="stack"><h1>${cats ? "تحدي الفئات" : "لوحة الحروف"}</h1>
     <div class="names"><label class="a">الفريق الأول<input id="n0" maxlength="24" placeholder="اكتب الاسم" autocomplete="off" value="${esc(P.names[0])}"></label><label class="b">الفريق الثاني<input id="n1" maxlength="24" placeholder="اكتب الاسم" autocomplete="off" value="${esc(P.names[1])}"></label></div>
     ${timeBox()}
-    ${cats ? `<div class="row between"><h2>اختاروا 6 فئات (${S.pick.length} من 6)</h2><button class="btn" data-act="rand">اختيار عشوائي</button></div>
+    ${cats ? `<div class="stack" style="gap:10px"><h2>وسائل المساعدة</h2><p class="soft">كل فريق يختار 3، وكل وسيلة تنفع مرة وحدة في اللعبة.</p><div class="kits">${[0, 1].map(i => `<div class="kit ${T[i]}"><b>${esc(nm(i))} (${S.kit[i].length} من 3)</b>${Object.entries(AIDS).map(([k, [t, d]]) => `<button data-act="kit" data-i="${i}" data-k="${k}" aria-pressed="${S.kit[i].includes(k)}"><b>${t}</b><small>${d}</small></button>`).join("")}</div>`).join("")}</div></div>
+    <div class="row between"><h2>اختاروا 6 فئات (${S.pick.length} من 6)</h2><button class="btn" data-act="rand">اختيار عشوائي</button></div>
     <nav class="jump" aria-label="الأقسام">${GROUPS.map(([t], i) => `<button data-act="jump" data-i="${i}">${t}</button>`).join("")}</nav>
     ${GROUPS.map(([t, cs], i) => { const shut = (S.shut || []).includes(i), n = cs.filter(c => S.pick.includes(c)).length; return `<section class="sec" id="sec${i}"><button class="sechead" data-act="fold" data-i="${i}" aria-expanded="${!shut}"><h3>${t}</h3>${n ? `<em>${n}</em>` : ""}<span aria-hidden="true">${shut ? "+" : "−"}</span></button>
       ${shut ? "" : `<div class="cards">${cs.map(c => { const ok = catOk(c); return `<button data-act="cat" data-c="${c}" aria-pressed="${S.pick.includes(c)}" ${ok ? "" : "disabled"}>${ART(c)}<b>${c}</b>${ok ? "" : "<small>خلصت أسئلتها</small>"}</button>`; }).join("")}</div>`}</section>`; }).join("")}`
       : `<div class="stack" style="gap:8px"><b>الفوز باللعبة</b><div class="seg">${[[1, "جولة وحدة"], [2, "أول من يفوز بجولتين"], [3, "أول من يفوز بثلاث"]].map(([n, t]) => `<button data-act="need" data-n="${n}" aria-pressed="${S.need === n}">${t}</button>`).join("")}</div></div>
       <p class="soft">الفريق البرتقالي يوصل من فوق لتحت، والفريق الفيروزي يوصل من الجنب للجنب. الجواب لازم يبدأ بحرف الخلية، بدون حساب "ال" التعريف.</p>`}
-    <div class="${cats ? "dock" : ""}">${cats ? `<div class="tray" aria-label="الفئات المختارة">${[0, 1, 2, 3, 4, 5].map(i => S.pick[i] ? `<button data-act="cat" data-c="${S.pick[i]}" aria-label="شيل ${S.pick[i]}">${ART(S.pick[i])}</button>` : "<i></i>").join("")}</div>` : ""}<button class="btn main big wide" data-act="start" ${cats && S.pick.length !== 6 ? "disabled" : ""}>${cats && S.pick.length < 6 ? `اختاروا ${6 - S.pick.length} بعد` : "يلا نبدأ"}</button></div></div>`;
+    <div class="${cats ? "dock" : ""}">${cats ? `<div class="tray" aria-label="الفئات المختارة">${[0, 1, 2, 3, 4, 5].map(i => S.pick[i] ? `<button data-act="cat" data-c="${S.pick[i]}" aria-label="شيل ${S.pick[i]}">${ART(S.pick[i])}</button>` : "<i></i>").join("")}</div>` : ""}<button class="btn main big wide" data-act="start" ${cats && (S.pick.length !== 6 || !kitOk) ? "disabled" : ""}>${cats && S.pick.length < 6 ? `اختاروا ${6 - S.pick.length} بعد` : cats && !kitOk ? "كمّلوا وسائل المساعدة" : "يلا نبدأ"}</button></div></div>`;
   },
   play: () => S.game ? (S.game.type === "cats" ? catsView() : hexView()) : V.home(),
   settings: () => `<div class="stack"><h1>الإعدادات</h1>${timeBox()}
@@ -90,7 +113,7 @@ const V = {
   bank: () => {
     const all = bank(), left = all.filter(q => !seen.has(q.id)).length;
     const [k, n] = draft.t.split(":");
-    const opts = `<optgroup label="الفئات">${E.CAT_NAMES.filter(c => !SECRET[c]).map(c => `<option value="c:${c}" ${draft.t === "c:" + c ? "selected" : ""}>${c}</option>`).join("")}</optgroup><optgroup label="الحروف">${E.ABC.map(l => `<option value="l:${l}" ${draft.t === "l:" + l ? "selected" : ""}>حرف ${l}</option>`).join("")}</optgroup>`;
+    const opts = `<optgroup label="الفئات">${E.CAT_NAMES.filter(c => plain(c) && !PIC.includes(c)).map(c => `<option value="c:${c}" ${draft.t === "c:" + c ? "selected" : ""}>${c}</option>`).join("")}</optgroup><optgroup label="الحروف">${E.ABC.map(l => `<option value="l:${l}" ${draft.t === "l:" + l ? "selected" : ""}>حرف ${l}</option>`).join("")}</optgroup>`;
     return `<div class="stack"><div><button class="btn" data-act="settings" style="margin-bottom:14px">رجوع للإعدادات</button><h1>بنك الأسئلة</h1><p><span class="total">${left}</span> سؤال ما طلع لكم للحين، من أصل ${all.length}</p>
     <p class="soft">أي سؤال ينعرض ينحذف من السحب على طول، حتى لو بدلتوه أو تراجعتوا عنه أو بدأتوا لعبة جديدة.</p>${storageOk ? "" : "<p><b>المتصفح مانع الحفظ، فالسجل بيضيع إذا قفلت الصفحة.</b></p>"}</div>
     ${GROUPS.map(([t, cs]) => `<div class="stack" style="gap:10px"><h2>${t}</h2><div class="bars">${cs.map(c => { const l = count({ c }), t = all.filter(q => q.c === c).length; return `<div class="bar"><div class="row between"><b>${c}</b><span>${l} من ${t}</span></div><div class="track"><i style="width:${l / t * 100}%"></i></div></div>`; }).join("")}</div></div>`).join("")}
@@ -112,8 +135,8 @@ const tools = `<div class="row tools"><button class="btn" data-act="turn">بدّ
 function catsView() {
   const g = S.game;
   return teams(g, i => `<div class="row"><button class="adj" data-act="adj" data-i="${i}" data-n="100" aria-label="زد 100">+</button><span class="n">${g.score[i]}</span><button class="adj" data-act="adj" data-i="${i}" data-n="-100" aria-label="انقص 100">−</button></div>
-    <button class="aid ${g.aids[i].dbl ? "gone" : ""}" data-act="dbl" data-i="${i}" aria-pressed="${g.dbl === i}" ${g.aids[i].dbl || g.turn !== i ? "disabled" : ""}>دبل النقاط</button>`)
-  + `<p style="text-align:center;margin-bottom:12px"><b>${turnTxt(g)}</b>${g.dbl === g.turn ? "، والسؤال الجاي بدبل النقاط" : ""}</p>
+    <div class="aids">${kitOf(g, i).map(k => AIDS[k][2] ? `<button class="aid ${g.aids[i][k] ? "gone" : ""}" data-act="arm" data-k="${k}" data-i="${i}" aria-pressed="${g[k] === i}" ${g.aids[i][k] || g.turn !== i ? "disabled" : ""}>${AIDS[k][0]}</button>` : `<span class="aid ${g.aids[i][k] ? "gone" : ""}">${AIDS[k][0]}</span>`).join("")}</div>`)
+  + `<p style="text-align:center;margin-bottom:12px"><b>${turnTxt(g)}</b>${g.dbl === g.turn ? "، والسؤال الجاي بدبل النقاط" : ""}${g.steal === g.turn ? "، والخصم شغال" : ""}</p>
   <div class="board">${g.cats.map((c, ci) => `<section class="cat">${ART(c)}<h3>${c}</h3><div class="vals">${[200, 400, 600].flatMap(v => [0, 1].map(k => { const id = ci + "-" + v + "-" + k, u = g.used[id]; return `<button data-act="tile" data-id="${id}" class="w${u ?? ""}" ${u != null ? "disabled" : ""} aria-label="${c} ${v}">${v}</button>`; })).join("")}</div></section>`).join("")}</div>` + tools;
 }
 function hexView() {
@@ -136,17 +159,27 @@ function modal() {
   }
   if (g.win && !o) return wrap(`<div class="winner ${T[g.win - 1]}"><h1>${esc(nm(g.win - 1))} وصّل الطريق!</h1><p>${g.wins[0]} مقابل ${g.wins[1]}</p></div><div class="hexwrap" style="width:min(100%,360px)">${hexView().match(/<svg[\s\S]*?<\/svg>/)[0].replace(/data-act="cell"|tabindex="0"|role="button"/g, "")}</div><div class="row center"><button class="btn main" data-act="next">الجولة التالية</button></div>`);
   const q = o.q, pts = o.v * (o.dbl ? 2 : 1), who = o.phase ? 1 - o.team : o.team;
+  const bid = q.c === BID, fast = q.c === FAST, from = `<div class="from"><b>${pts}</b>${esc(q.c)}${o.dbl ? " (دبل)" : ""}</div>`, swapB = `<button class="btn" data-act="swap">بدّل السؤال</button>`;
+  if (bid && !o.show) return wrap(from + `<p class="q">كم تقدرون تعدّون: ${esc(q.q)}؟</p>` + (!o.go
+    ? `<p>زايدوا على بعض، واللي يوقف عنده الرقم الأعلى هو اللي يعدّ.</p><div class="count"><button class="btn big" data-act="bidn" data-n="-1" aria-label="انقص">−</button><b>${o.n || 3}</b><button class="btn big" data-act="bidn" data-n="1" aria-label="زد">+</button></div><b>مين يعدّ؟</b><div class="give">${[0, 1].map(i => `<button class="btn big ${T[i]}" data-act="bid" data-i="${i}">${esc(nm(i))}</button>`).join("")}</div><div class="row center">${swapB}</div>`
+    : `<b>${esc(nm(o.by))} يعدّ ${o.n}</b><div class="clock" id="clock"></div><div class="track ${T[o.by]}"><i id="fill"></i></div><button class="btn big tap ${T[o.by]}" data-act="tap">${o.k || 0} من ${o.n}<small>اضغط مع كل جواب صح</small></button><button class="btn" data-act="show">ما قدروا، خلصنا</button>`));
+  if (fast && !o.show) return wrap(from + `<p class="q">${esc(q.q)}</p>` + (!o.go
+    ? `<p>التحدي على ${esc(nm(o.team))}، ومعهم 10 ثواني بس.</p><button class="btn main big" data-act="go">جاهزين، ابدأ</button><div class="row center">${swapB}</div>`
+    : `<div class="clock" id="clock"></div><div class="track ${T[o.team]}"><i id="fill"></i></div><button class="btn main big" data-act="show">خلصنا</button>`));
+  if (bid || fast) { const ok = bid && (o.k || 0) >= o.n; return wrap(from + `<p class="q">${esc(q.q)}</p><div class="ans">${bid ? (ok ? `كفو! عدّوا ${o.n}` : `وصلوا ${o.k || 0} من ${o.n}، والنقاط للخصم`) : "نجحوا؟"}</div><b>مين ياخذ النقاط؟</b><div class="give">${[0, 1].map(i => `<button class="btn big ${T[i]}" data-act="give" data-i="${i}">${esc(nm(i))}</button>`).join("")}<button class="btn none" data-act="give" data-i="-1">ولا أحد</button></div>`); }
+  const useful = kitOf(g, who).filter(k => !AIDS[k][2] && aidFits(k, q.c) && !(k === "mute" && o.phase));
   const sec = SECRET[q.c], word = sec && `<div class="ans">${esc(q.q)}</div>${q.a !== q.q ? `<p class="ban"><b>ممنوع تقول:</b> ${esc(q.a)}</p>` : ""}`;
   if (sec && (!o.go || o.look) && !o.show) return wrap(`<div class="from"><b>${pts}</b>${esc(q.c)}${o.dbl ? " (دبل)" : ""}</div>
   ${o.look ? `${word}<p>${sec}</p><button class="btn main big" data-act="${o.go ? "peek" : "go"}">${o.go ? "خبّ الكلمة" : "حفظتها، ابدأ الوقت"}</button>`
     : `<p class="q">عطوا الجوال لواحد من ${esc(nm(who))}</p><p>${sec}. الكلمة تطلع له لحاله، والباقين لا يناظرون.</p><button class="btn main big" data-act="peek">ورّني الكلمة</button>`}
   <div class="row center"><button class="btn" data-act="swap">بدّل الكلمة</button></div>${o.go ? '<div hidden><div id="clock"></div><i id="fill"></i></div>' : ""}`);
   return wrap(`<div class="from">${g.type === "cats" ? `<b>${pts}</b>${esc(q.c)}${o.dbl ? " (دبل)" : ""}` : `<b style="font-size:46px">${q.l}</b>جوابه يبدأ بهذا الحرف`}</div>
-  ${sec ? (o.show ? word : `<p class="q">${sec}</p>`) : qText(q.q)}
+  ${sec ? (o.show ? word : `<p class="q">${sec}</p>`) : qText(q.q, o.show)}
+  ${o.hint && !o.show ? `<p class="hint">${esc(hintOf(q.a))}</p>` : ""}${o.opts && !o.show ? `<div class="opts">${o.opts.map(x => `<span>${esc(x)}</span>`).join("")}</div>` : ""}
   ${o.show ? `${sec ? "" : `<div class="ans">${esc(q.a)}</div>`}<b>مين جاوب صح؟</b><div class="give">${[0, 1].map(i => `<button class="btn big ${T[i]}" data-act="give" data-i="${i}">${esc(nm(i))}</button>`).join("")}<button class="btn none" data-act="give" data-i="-1">محد عرفها</button></div>`
     : `<div><b>${g.type === "cats" || o.phase ? "الفرصة عند " + esc(nm(who)) : "الأسرع يجاوب"}</b><div class="clock" id="clock"></div><div class="track ${g.type === "cats" || o.phase ? T[who] : ""}"><i id="fill"></i></div></div>
     <button class="btn main big" data-act="show">${sec ? "خلصنا، اكشف الكلمة" : "أظهر الجواب"}</button>
-    <div class="row center">${g.type === "cats" ? `<button class="btn" data-act="more" ${g.aids[who].more ? "disabled" : ""}>30 ثانية زيادة</button><button class="btn" data-act="two" ${g.aids[who].two || o.two ? "disabled" : ""}>${o.two ? "لهم جوابين" : "جاوبوا مرتين"}</button>${o.phase ? "" : `<button class="btn" data-act="pass">انقل للفريق الثاني</button>`}` : `<button class="btn" data-act="restart">أعد الوقت</button>`}
+    <div class="row center">${g.type === "cats" ? `${useful.map(k => `<button class="btn ${T[who]}" data-act="aid" data-k="${k}" ${g.aids[who][k] ? "disabled" : ""}>${k === "two" && o.two ? "لهم جوابين" : k === "mute" && o.mute ? "الخصم ساكت" : AIDS[k][0]}</button>`).join("")}${o.phase || o.mute ? "" : `<button class="btn" data-act="pass">انقل للفريق الثاني</button>`}` : `<button class="btn" data-act="restart">أعد الوقت</button>`}
     ${sec ? `<button class="btn" data-act="peek">شوف الكلمة مرة ثانية</button>` : `<button class="btn" data-act="swap">بدّل السؤال</button>`}</div>`}
   ${q.ai ? '<p class="soft">هذا السؤال كتبه كلود</p>' : ""}`);
 }
@@ -163,7 +196,7 @@ function tick() {
   const o = S.game && S.game.open, c = $("#clock"); if (!o || !c) return;
   const ms = Math.max(0, o.end - Date.now()), s = Math.ceil(ms / 1000);
   c.textContent = s; c.className = "clock" + (s <= 10 ? " low" : ""); $("#fill").style.width = Math.min(100, ms / o.len / 10) + "%";
-  if (!ms && !o.rang) { o.rang = true; beep(440, 330); if (S.game.type === "cats" && !o.phase) toSecond(); else saveS(); }
+  if (!ms && !o.rang) { o.rang = true; beep(440, 330); if ([BID, FAST].includes(o.q.c) || o.mute) { o.show = true; render(); } else if (S.game.type === "cats" && !o.phase) toSecond(); else saveS(); }
 }
 setInterval(tick, 250);
 const clock = (o, n) => { o.len = n; o.end = Date.now() + n * 1000; o.rang = false; };
@@ -182,7 +215,7 @@ function startGame(kind) {
   hist = [];
   if (kind === "cats") {
     if (S.pick.length !== 6 || !S.pick.every(catOk)) { S.kind = kind; S.view = "setup"; render(true); return; }
-    S.game = { type: "cats", cats: [...S.pick], used: {}, score: [0, 0], turn: 0, dbl: null, aids: [{}, {}], open: null };
+    S.game = { type: "cats", cats: [...S.pick], used: {}, score: [0, 0], turn: 0, dbl: null, steal: null, kit: (S.kit || [KIT, KIT]).map(k => [...k]), aids: [{}, {}], open: null };
   } else {
     const l = newLetters(); if (!l) { toast("باقي أقل من 25 حرف فيها أسئلة جديدة. زيدوا أسئلة للحروف من هنا."); S.view = "bank"; render(true); return; }
     S.game = { type: "hex", letters: l, b: Array(25).fill(0), wins: [0, 0], need: S.need, turn: 0, win: 0, open: null };
@@ -211,18 +244,26 @@ const act = {
   start() { startGame(S.kind); },
   tile(d) {
     const g = S.game, [ci, v] = d.id.split("-"), c = g.cats[ci], q = take({ c, v: +v }); if (!q) return noQ(`${c} ${v}`);
-    const dbl = g.dbl === g.turn; g.open = { q, tile: d.id, v: +v, team: g.turn, phase: 0, dbl }; clock(g.open, P.secs); render();
+    const dbl = g.dbl === g.turn, steal = g.steal === g.turn; g.open = { q, tile: d.id, v: +v, team: g.turn, phase: 0, dbl, steal }; clock(g.open, P.secs); render();
   },
   cell(d) { const g = S.game, i = +d.i; if (g.b[i] || g.win) return; const q = take({ l: g.letters[i] }); if (!q) return noQ("حرف " + g.letters[i]); g.open = { q, i, team: g.turn, phase: 0 }; clock(g.open, P.secs); render(); },
-  peek() { const o = S.game.open; o.look = !o.look; render(); }, go() { const o = S.game.open; o.go = true; o.look = false; clock(o, P.secs); render(); },
+  peek() { const o = S.game.open; o.look = !o.look; render(); }, go() { const o = S.game.open; o.go = true; o.look = false; clock(o, o.q.c === FAST ? 10 : P.secs); render(); },
+  bidn(d) { const o = S.game.open; o.n = Math.max(1, Math.min(60, (o.n || 3) + +d.n)); render(); },
+  bid(d) { const o = S.game.open; o.n ||= 3; o.by = +d.i; o.k = 0; act.go(); },
+  tap() { const o = S.game.open; o.k = (o.k || 0) + 1; if (o.k >= o.n) { o.show = true; beep(523, 784); } render(); },
+  kit(d) { const a = S.kit[+d.i]; if (a.includes(d.k)) S.kit[+d.i] = a.filter(x => x !== d.k); else if (a.length < 3) a.push(d.k); else return toast("شيلوا وحدة أول، لكل فريق 3 بس"); render(); },
+  arm(d) { const g = S.game, i = +d.i; g[d.k] = g[d.k] === i ? null : i; render(); },
+  aid(d) {
+    const g = S.game, o = g.open, k = d.k, w = o.phase ? 1 - o.team : o.team; if (g.aids[w][k]) return; g.aids[w][k] = true;
+    if (k === "more" || k === "call") clock(o, Math.max(0, o.end - Date.now()) / 1000 + (k === "call" ? 60 : 30)); else o[k] = k === "opts" ? optsOf(o.q) : true;
+    render();
+  },
   show() { S.game.open.show = true; render(); }, pass() { toSecond(); }, restart() { clock(S.game.open, P.secs); render(); },
-  more() { const g = S.game, o = g.open, w = o.phase ? 1 - o.team : o.team; g.aids[w].more = true; const l = Math.max(0, o.end - Date.now()) / 1000 + 30; clock(o, l); render(); },
-  two() { const g = S.game, o = g.open; g.aids[o.phase ? 1 - o.team : o.team].two = true; o.two = true; render(); },
-  swap() { const o = S.game.open, q = take(o.q.l ? { l: o.q.l } : { c: o.q.c, v: o.v }); if (!q) return noQ(o.q.l ? "حرف " + o.q.l : `${o.q.c} ${o.v}`); o.q = q; o.phase = 0; o.look = o.go = false; clock(o, P.secs); render(); },
+  swap() { const o = S.game.open, q = take(o.q.l ? { l: o.q.l } : { c: o.q.c, v: o.v }); if (!q) return noQ(o.q.l ? "حرف " + o.q.l : `${o.q.c} ${o.v}`); o.q = q; o.phase = 0; o.look = o.go = o.hint = false; o.opts = null; o.n = o.k = 0; clock(o, P.secs); render(); },
   give(d) {
     const g = S.game, o = g.open, i = +d.i; snap(); g.open = null;
     if (g.type === "cats") {
-      g.used[o.tile] = i + 1; if (o.dbl) { g.aids[o.team].dbl = true; g.dbl = null; }
+      g.used[o.tile] = i + 1; if (o.dbl) { g.aids[o.team].dbl = true; g.dbl = null; } if (o.steal) { g.aids[o.team].steal = true; g.steal = null; if (i === o.team) g.score[1 - i] -= o.v * (o.dbl ? 2 : 1); }
       if (i >= 0) { g.score[i] += o.v * (o.dbl && i === o.team ? 2 : 1); beep(523, 784); }
       g.turn = 1 - o.team; if (Object.keys(g.used).length === 36) { g.over = true; beep(523, 659, 784, 1047); }
     } else if (i >= 0) {
@@ -232,7 +273,6 @@ const act = {
     render();
   },
   next() { const g = S.game, l = newLetters(); if (!l) { g.over = true; toast("ما بقى أسئلة تكفي جولة ثانية بدون تكرار، فانتهت اللعبة."); return render(); } hist = []; g.turn = 2 - g.win; g.letters = l; g.b = Array(25).fill(0); g.win = 0; render(true); },
-  dbl(d) { const g = S.game; g.dbl = g.dbl === +d.i ? null : +d.i; render(); },
   adj(d) { snap(); S.game.score[d.i] += +d.n; render(); },
   turn() { snap(); S.game.turn = 1 - S.game.turn; S.game.dbl = null; render(); },
   undo() { if (!hist.length) return toast("ما فيه شي تتراجعون عنه"); S.game = JSON.parse(hist.pop()); render(); },
