@@ -45,6 +45,8 @@ input,select,textarea{width:100%;min-height:48px;border:2px solid transparent;bo
 
 .seg.four{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
 .dock{position:sticky;z-index:2;bottom:0;padding:10px 0 max(12px,env(safe-area-inset-bottom));background:var(--bg)}.dock .btn:disabled{opacity:1;background:var(--lift);color:var(--soft)}
+.emgrid{direction:ltr;display:grid;grid-template-columns:repeat(8,1fr);gap:2px;width:min(100%,460px);margin:auto}.emgrid i{font-style:normal;font-size:clamp(24px,7.500vw,42px);line-height:1.2;text-align:center}
+.ban{font-size:22px}.ban b{color:var(--dot)}
 .emoji{font-size:clamp(84px,20vw,150px);line-height:1.15}
 input::placeholder{color:#8a6f86;opacity:1}
 .score{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:14px}
