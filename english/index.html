@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>ثعلوب يركض</title>
+<meta name="claude:search" content="ثعلوب يركض: لعبة جري بثلاث مسارات لتعلم الإنجليزية من A1 إلى C1. توجّه الثعلب للبوابة الصحيحة في المفردات والقواعد والاستماع وترتيب الجمل وتواجه غول الغلطات. عوالم ملونة ونقاط وشخصيات. English learning endless runner game for Arabic speakers, quiz runner like Subway Surfers.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#2a1433">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="ثعلوب">
+<link href="https://fonts.googleapis.com/css2?family=Lalezar&family=Readex+Pro:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="cv" aria-label="ساحة اللعب"></canvas>
+
+<div id="hud" hidden>
+  <div class="row">
+    <button id="pause" class="ico" aria-label="إيقاف مؤقت"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
+    <div class="bar" id="prog"><i></i></div>
+    <div id="hearts" aria-label="القلوب"></div>
+  </div>
+  <div id="q" aria-live="polite">
+    <div id="qk"></div>
+    <div id="qt"></div>
+    <button id="say" hidden><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zM16.5 8.500a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg><span>أعد الصوت</span></button>
+    <div class="bar" id="time"><i></i></div>
+  </div>
+  <div class="row low"><b id="score" dir="ltr">0</b><b id="combo" hidden></b></div>
+  <div class="bar" id="bossbar" hidden><i></i></div>
+</div>
+<div id="hint" hidden>اسحب يمين ويسار تغيّر المسار، واسحب فوق تنطلق</div>
+<div id="pop" aria-hidden="true"></div>
+
+<main id="home">
+  <header>
+    <div class="stat" id="stStreak"></div><div class="stat" id="stCoins"></div>
+    <button id="snd" class="ico" aria-label="الصوت"></button>
+  </header>
+  <h1>ثعلوب يركض</h1>
+  <section id="sheet"></section>
+</main>
+<div id="modal" hidden><div id="card" role="dialog" aria-modal="true"></div></div>
+<script src="data.js"></script>
+<script src="art.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
