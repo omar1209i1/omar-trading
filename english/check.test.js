@@ -18,4 +18,7 @@ for(const [l,us] of Object.entries(U)){if(us.length!==6)f(l,'units',us.length);u
  for(const r of u.o)if(r.length!==2||r[0].split(' ').length<4)f(id,'o',r);
  for(const r of u.q)if(r.length!==4||new Set(r.slice(1)).size!==3)f(id,'q',r);
  for(const r of u.x)if(r.length!==2)f(id,'x',r);n+=8+5+2+3})}
+const {STORIES:Z,TERMS:X}=require('./stories.js');
+for(const s of Z){if(!B[s.lv]||s.lines.length<7)f('story',s.t);for(const x of s.lines){n++;if(!x.en||!x.ar||!x.gl||!x.gl.includes(' = ')||/[^\x20-\x7e]/.test(x.en))f('story line',s.t,x)}}
+X.forEach(c=>{const sp=c.w.map(r=>(r[2]||'').match(/\*(.+?)\*/)?.[1]);if(c.w.length!==12||new Set(sp).size!==12||sp.includes(undefined)||new Set(c.w.map(r=>r[1])).size!==12)f('terms',c.t,sp);n+=c.w.length});
 console.log(n,'items,',bad,'bad');process.exit(bad?1:0);
